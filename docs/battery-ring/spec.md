@@ -81,7 +81,25 @@ battery that reported `design == 0` would render as a peripheral arc
 rather than vanish. **Implemented** for the system/peripheral split and
 the weight; **still unverified on real laptop hardware** — this dev box
 has no system battery, so only the peripheral half of the discriminant
-has been observed. If it does not, the spec needs a different discriminant
+has been observed.
+
+**A declared discriminant exists, and should replace it.** UPower carries
+a `PowerSupply` boolean per device, verified on the dev box:
+
+```
+/org/freedesktop/UPower/devices/battery_hidpp_battery_0  PowerSupply=false  Type=6  Percentage=64  State=2  "Logitech G915 TKL"
+/org/freedesktop/UPower/devices/battery_hidpp_battery_1  PowerSupply=false  Type=5  Percentage=56  State=2  "Logitech G502"
+```
+
+ksysguard does not expose it, but `Solid::Battery::isPowerSupply()` does,
+and the `powermanagement` DataEngine links exactly that symbol
+(confirmed in `plasma_engine_powermanagement.so`). Since § 3.3 already
+brings that engine in for the charge state, the same source supplies a
+*declared* system/peripheral flag, per-battery percentages, and the
+pretty names the peripheral rings need for their labels — removing the
+inference, the laptop-verification risk, and most of the
+`SensorTreeModel` walk. Deciding whether the Plasma adapter moves to the
+engine wholesale is the open question; `design > 0` stands until then. If it does not, the spec needs a different discriminant
 before the Plasma side can be written.
 
 Sensor ids must be matched with an anchored regex
@@ -139,6 +157,14 @@ away with it.
 
 Standalone keeps `status` from sysfs (`Charging` / `Discharging` /
 `Full`).
+
+UPower's per-device `State` enum is populated on this box (`State=2`,
+discharging, on both peripherals), so the state genuinely exists upstream
+— it is only ksysguard that drops it. **The engine's source and key names
+are not yet verified**: the `qml` runtime in the dev sandbox produces no
+output even for a trivial file, so the probe was inconclusive. Confirm
+them against plasma-workspace's `powermanagementengine.cpp` (or a live
+widget run) before writing the adapter — do not code them from memory.
 
 **Peripherals never carry a charge state.** Their reported status is not
 trustworthy: both hidpp devices on the dev box sit at

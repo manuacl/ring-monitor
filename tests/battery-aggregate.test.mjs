@@ -96,6 +96,54 @@ test("non-finite weight falls back to arithmetic mean", () => {
     assert.equal(r.percent, 50);
 });
 
+test("one unusable weight degrades the WHOLE fold to an arithmetic mean", () => {
+    // SCENARIO: a dual-battery laptop where BAT1 exposes neither energy_full
+    // nor charge_full. Zeroing only BAT1's weight kept it counted as present
+    // while contributing nothing, so the ring reported BAT0 alone (BAT1
+    // weighted ~0.000002%). Every record loses its weight together instead.
+    const r = aggregate([
+        { percent: 20, weight: 50000000, charging: false },
+        { percent: 80, charging: false },
+    ]);
+    assert.equal(r.available, true);
+    assert.equal(r.percent, 50, "must be the arithmetic mean, not ~20 (BAT0 alone)");
+});
+
+test("a zero weight alongside a valid one degrades the whole fold too", () => {
+    const r = aggregate([
+        { percent: 20, weight: 0, charging: false },
+        { percent: 80, weight: 50000000, charging: false },
+    ]);
+    assert.equal(r.percent, 50);
+});
+
+test("weights in different unit families degrade to an arithmetic mean", () => {
+    // energy_full is µWh, charge_full is µAh — ~5e7 against ~4e6, magnitudes
+    // with no common scale. Weighting them together would give the µAh
+    // battery ~8% of its true share.
+    const r = aggregate([
+        { percent: 20, weight: 50000000, weightUnit: "energy", charging: false },
+        { percent: 80, weight: 4000000, weightUnit: "charge", charging: false },
+    ]);
+    assert.equal(r.percent, 50, "mixed unit families must not be weighted against each other");
+});
+
+test("weights in the same unit family are weighted normally", () => {
+    const r = aggregate([
+        { percent: 0, weight: 75, weightUnit: "energy", charging: false },
+        { percent: 100, weight: 25, weightUnit: "energy", charging: false },
+    ]);
+    assert.equal(r.percent, 25);
+});
+
+test("an unset weightUnit trivially agrees (single-source host)", () => {
+    const r = aggregate([
+        { percent: 0, weight: 75, charging: false },
+        { percent: 100, weight: 25, charging: false },
+    ]);
+    assert.equal(r.percent, 25);
+});
+
 test("percent clamped to 100 when weighted result exceeds 100", () => {
     // percent values above 100 are invalid data but must not break the ring.
     const r = aggregate([{ percent: 150, weight: 1, charging: false }]);

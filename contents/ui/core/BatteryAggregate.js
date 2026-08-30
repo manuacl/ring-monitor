@@ -15,39 +15,56 @@
 // Public surface:
 //   aggregate(records)  — { percent, charging, available }
 
-// Weighted mean of record.percent values, using record.weight as the weight.
-// Falls back to a simple arithmetic mean when total weight is 0 or any weight
-// is non-finite — degraded weighting is still a useful result.
-function _weightedPercent(valid) {
-    var totalWeight = 0;
-    for (var i = 0; i < valid.length; i++) {
-        var w = valid[i].weight;
-        if (typeof w === "number" && isFinite(w) && w > 0) {
-            totalWeight += w;
-        }
-    }
-
-    var sum = 0;
-    var count = valid.length;
-
-    if (totalWeight > 0) {
-        // Weighted mean path.
-        for (var j = 0; j < valid.length; j++) {
-            var wj = valid[j].weight;
-            var effectiveW = (typeof wj === "number" && isFinite(wj) && wj > 0) ? wj : 0;
-            sum += valid[j].percent * (effectiveW / totalWeight);
-        }
-        return sum;
-    }
-
-    // Fallback: simple arithmetic mean (total weight was 0 or weights missing).
-    for (var k = 0; k < valid.length; k++) {
-        sum += valid[k].percent;
-    }
-    return sum / count;
+function _hasUsableWeight(r) {
+    return typeof r.weight === "number" && isFinite(r.weight) && r.weight > 0;
 }
 
-// Combine an array of { percent, weight, charging } records into one ring value.
+function _arithmeticMean(valid) {
+    var sum = 0;
+    for (var i = 0; i < valid.length; i++) {
+        sum += valid[i].percent;
+    }
+    return sum / valid.length;
+}
+
+// Capacity-weighted mean of record.percent, weighted by record.weight.
+//
+// Degrades to an arithmetic mean over the WHOLE fold when the weights can't be
+// trusted, rather than per record. Two ways they can't:
+//
+//   - a record has no usable weight. Zeroing just that record's weight keeps it
+//     counted as present while contributing nothing, so a 3 Wh + 72 Wh pack
+//     where one side exposes no capacity file reported essentially the other
+//     battery alone.
+//   - the records disagree on `weightUnit`. energy_full is µWh and charge_full
+//     is µAh; a fold mixing them compares magnitudes with no common scale
+//     (~5e7 against ~4e6), which silently reduces one battery to a rounding
+//     error. Hosts that read one source for every battery leave the field
+//     unset, which trivially agrees.
+function _weightedPercent(valid) {
+    var unit = String(valid[0].weightUnit || "");
+    var totalWeight = 0;
+
+    for (var i = 0; i < valid.length; i++) {
+        if (!_hasUsableWeight(valid[i]))
+            return _arithmeticMean(valid);
+        if (String(valid[i].weightUnit || "") !== unit)
+            return _arithmeticMean(valid);
+        totalWeight += valid[i].weight;
+    }
+
+    if (totalWeight <= 0)
+        return _arithmeticMean(valid);
+
+    var sum = 0;
+    for (var j = 0; j < valid.length; j++) {
+        sum += valid[j].percent * (valid[j].weight / totalWeight);
+    }
+    return sum;
+}
+
+// Combine an array of { percent, weight, weightUnit, charging } records into one
+// ring value. weightUnit is optional — see _weightedPercent.
 // Returns { percent: number, charging: boolean, available: boolean }.
 //
 // available  — true only when records is a non-empty array of valid entries.

@@ -450,6 +450,35 @@ test("BatterySampler treats a non-discharging battery (rate >= 0) as charging", 
     assert.doesNotMatch(BATTERY_SOURCE, /rateValue\s*>\s*0/, "must not use rateValue > 0 (dims a full-plugged battery)");
 });
 
+test("SCENARIO: BatterySampler counts only system batteries, not peripherals", () => {
+    // A desktop with a wireless mouse + keyboard showed a BAT ring at ~72%,
+    // the average of the two, because ksystemstats' power plugin wraps EVERY
+    // Solid::Battery. Probed on the live daemon: peripherals report
+    // capacity/design/charge as 0 while a system battery does not, so a
+    // positive `design` is the discriminant.
+    assert.match(BATTERY_SOURCE, /sensorId:\s*parent\.modelData\s*\+\s*["']\/design["']/, "delegate must subscribe to the per-battery design sensor");
+    assert.match(BATTERY_SOURCE, /design\s*<=\s*0[\s\S]{0,20}continue/, "a non-positive design reading must skip the record (peripheral)");
+    assert.match(BATTERY_SOURCE, /designStatus\s*!==\s*Sensors\.Sensor\.Ready[\s\S]{0,20}continue/, "classification must wait for the design sensor to go Ready, so a desktop never flashes a ring during warm-up");
+});
+
+test("BatterySampler weights each battery by its design capacity, not 1", () => {
+    // The old weight:1 rested on "ksysguard does not cheaply expose per-battery
+    // capacity", which is false — power/<udi>/design is in allSensors. Equal
+    // weights made a 3 Wh + 72 Wh pack report a different percentage on Plasma
+    // than on standalone for the same laptop.
+    assert.match(BATTERY_SOURCE, /"weight":\s*design/, "weight must be the design capacity");
+    assert.doesNotMatch(BATTERY_SOURCE, /"weight":\s*1\b/, "must not fall back to an unweighted mean");
+});
+
+test("BatterySampler matches chargePercentage ids with an anchored pattern", () => {
+    // SensorTreeModel also surfaces regex MATCHER nodes, so a substring test
+    // can yield a garbage prefix — the same reason classifyDiscoveredIds
+    // anchors its disk patterns (see the disk/(?!all).*/usedPercent case).
+    assert.match(BATTERY_SOURCE, /\^power\\\/\[/, "must anchor the sensor-id pattern at ^power/");
+    assert.match(BATTERY_SOURCE, /chargePercentage\$/, "must anchor the sensor-id pattern at the end");
+    assert.doesNotMatch(BATTERY_SOURCE, /indexOf\s*\(\s*["']\/chargePercentage["']\s*\)/, "must not classify ids with an unanchored substring search");
+});
+
 test("BatterySampler re-runs discovery on batteryTree structural changes", () => {
     assert.match(BATTERY_SOURCE, /Connections\s*{[\s\S]*?target:\s*batteryTree[\s\S]*?onRowsInserted/, "must reconnect on batteryTree.onRowsInserted");
     assert.match(BATTERY_SOURCE, /Connections\s*{[\s\S]*?target:\s*batteryTree[\s\S]*?onRowsRemoved/, "must reconnect on batteryTree.onRowsRemoved");

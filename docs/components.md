@@ -1368,6 +1368,26 @@ charge-rate `Sensor`. (One Instantiator, not two zipped by index: two
 parallel ones can differ in `count` mid model-change and drop a
 valid-percent battery for a frame.)
 
+**Plasma — system vs peripheral**: ksystemstats' power plugin wraps *every*
+`Solid::Battery`, which includes wireless mice, keyboards and headsets — so
+an unfiltered walk showed a BAT ring at the mouse+keyboard average on a
+battery-less desktop. Probed against the live daemon, peripherals report
+`capacity`, `design` and `charge` as `0`:
+
+```
+power/de-cb-a3-43/name = "Logitech G502"     capacity=0 design=0 charge=0 chargePercentage=58
+power/98-fc-86-a2/name = "Logitech G915 TKL" capacity=0 design=0 charge=0 chargePercentage=67
+```
+
+so a positive `design` both identifies a system battery and supplies its
+capacity weight. The test is **negative** — a peripheral is recognised by its
+zeros — which makes the degraded mode safe: a system battery reporting `0`
+is skipped rather than mistaken for a peripheral's reading. Classification
+waits for the `design` sensor to reach `Ready`, so a desktop never flashes a
+ring during warm-up. Sensor ids are matched with an **anchored** pattern
+because the tree also surfaces regex matcher nodes (the same reason
+`classifyDiscoveredIds` anchors its disk patterns).
+
 **Standalone — cached discovery**: the battery dir set and each battery's
 capacity weight (`energy_full`/`charge_full` — design capacity, drifts on a
 wear timescale of months) are resolved once (bounded warm-up re-list while

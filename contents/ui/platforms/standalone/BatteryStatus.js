@@ -62,14 +62,19 @@ function isCharging(statusRaw) {
 }
 
 // Parse the design or last-known-good capacity from `energy_full` or
-// `charge_full` (both are single integers in µWh / µAh respectively;
-// the unit doesn't matter here — only the relative magnitude is used
-// as a weight). Returns the raw integer, or 1 when the file is absent,
-// empty, or contains garbage — so weighting degrades to a simple mean.
+// `charge_full` (single integers in µWh / µAh respectively). Only the
+// relative magnitude matters here, but the caller must report WHICH file it
+// read as `weightUnit`: the two units share no scale, so BatteryAggregate
+// refuses to weight them against each other.
+//
+// Returns NaN when the file is absent, empty, or garbage. NOT 1: a 1 looks
+// like a perfectly good weight next to a real ~5e7 µWh reading, which used to
+// reduce that battery to a rounding error instead of degrading the fold. NaN
+// makes BatteryAggregate drop weighting for every record together.
 function parseWeight(raw) {
-    if (raw === undefined || raw === null) return 1;
+    if (raw === undefined || raw === null) return NaN;
     var n = parseInt(String(raw).trim(), 10);
-    if (!isFinite(n) || n <= 0) return 1;
+    if (!isFinite(n) || n <= 0) return NaN;
     return n;
 }
 

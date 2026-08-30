@@ -111,20 +111,23 @@ test("parseWeight: strips trailing newline (sysfs style)", () => {
     assert.equal(parseWeight(" 30000 "), 30000);
 });
 
-test("parseWeight: missing / empty file → 1 (fall back to simple mean)", () => {
+test("parseWeight: missing / empty file → NaN (no usable weight)", () => {
     // When energy_full / charge_full is absent the backend passes "".
-    assert.equal(parseWeight(""), 1);
-    assert.equal(parseWeight(undefined), 1);
-    assert.equal(parseWeight(null), 1);
+    // NaN, not 1: BatteryAggregate treats a 1 as a perfectly good weight, so
+    // the sentinel used to reduce that battery to a rounding error next to a
+    // real ~5e7 µWh sibling instead of degrading the fold to a plain mean.
+    assert.ok(Number.isNaN(parseWeight("")));
+    assert.ok(Number.isNaN(parseWeight(undefined)));
+    assert.ok(Number.isNaN(parseWeight(null)));
 });
 
-test("parseWeight: garbage string → 1", () => {
-    assert.equal(parseWeight("not-a-number"), 1);
+test("parseWeight: garbage string → NaN", () => {
+    assert.ok(Number.isNaN(parseWeight("not-a-number")));
 });
 
-test("parseWeight: zero or negative → 1 (non-positive weight is meaningless)", () => {
-    assert.equal(parseWeight("0"), 1);
-    assert.equal(parseWeight("-5000"), 1);
+test("parseWeight: zero or negative → NaN (non-positive weight is meaningless)", () => {
+    assert.ok(Number.isNaN(parseWeight("0")));
+    assert.ok(Number.isNaN(parseWeight("-5000")));
 });
 
 test("parseWeight: returns a finite positive number in the normal case", () => {

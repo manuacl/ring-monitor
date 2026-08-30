@@ -15,13 +15,19 @@ import "../../core/BatteryAggregate.js" as BatteryAggregate
 // then two Instantiators spawn one Sensor per battery for the percent and
 // rate leaves.
 //
-// Aggregation: weight:1 per battery (simple mean). ksysguard does not
-// cheaply expose per-battery capacity, and most laptops have exactly one
-// battery — equal weights yield the expected mean for multi-battery hosts too.
+// System vs peripheral: ksystemstats' power plugin wraps EVERY Solid::Battery,
+// which includes wireless mice, keyboards and headsets — so a battery-less
+// desktop would otherwise average its mouse and keyboard into a BAT ring.
+// Peripherals report capacity/design/charge as 0, verified against the live
+// daemon, so `design > 0` separates them AND supplies the capacity weight.
+// The test is negative (a peripheral is recognised by its zeros), which makes
+// the degraded mode safe: a system battery that reported 0 would be skipped,
+// not mistaken for something it isn't. Classification waits for the design
+// sensor to go Ready, so a desktop never flashes a ring during warm-up.
 //
-// A host without a battery produces zero discovered ids → aggregate()
-// returns { percent: 0, charging: false, available: false }, so the ring
-// is dropped from the strip rather than showing a dead 0% gauge.
+// A host with no system battery produces zero records → aggregate() returns
+// { percent: 0, charging: false, available: false }, so the ring is dropped
+// from the strip rather than showing a dead 0% gauge.
 //
 // Public surface (mirrors the standalone adapter byte-for-byte):
 //   battery (readonly property var) — { percent: 0..100, charging: bool,
@@ -29,6 +35,8 @@ import "../../core/BatteryAggregate.js" as BatteryAggregate
 
 Item {
     id: sampler
+
+    readonly property var _chargePercentageId: /^power\/[A-Za-z0-9_.:-]+\/chargePercentage$/
 
     // Discovered battery object prefixes, e.g. ["power/BAT0", "power/BAT1"].
     property var _batteryIds: []
@@ -51,9 +59,19 @@ Item {
             var pv = node.pctValue;
             if (typeof pv !== "number" || !isFinite(pv))
                 continue;
+            // Peripheral (mouse/keyboard/headset) or a design reading we can't
+            // trust yet — either way it is not this machine's battery.
+            if (node.designStatus !== Sensors.Sensor.Ready)
+                continue;
+            var design = node.designValue;
+            if (typeof design !== "number" || !isFinite(design) || design <= 0)
+                continue;
             records.push({
                 "percent": pv,
-                "weight": 1,
+                "weight": design,
+                // Every weight here comes from the same sensor, so the unit
+                // family trivially agrees (see core/BatteryAggregate.js).
+                "weightUnit": "energy",
                 // ksysguard chargeRate is signed: + charging, − discharging, 0
                 // while full-on-AC (or briefly idle). It exposes no charge-state
                 // enum and no AC-online sensor (ksystemstats power.cpp only wraps
@@ -77,7 +95,10 @@ Item {
             for (var i = 0; i < rc; i++) {
                 var idx = (parent === undefined) ? batteryTree.index(i, 0) : batteryTree.index(i, 0, parent);
                 var sid = batteryTree.data(idx, Sensors.SensorTreeModel.SensorId);
-                if (sid && sid.indexOf("/chargePercentage") !== -1)
+                // Anchored: the tree also surfaces regex MATCHER nodes, so a
+                // substring test can yield a garbage prefix (same reason
+                // classifyDiscoveredIds anchors its disk patterns).
+                if (sid && sampler._chargePercentageId.test(sid))
                     found.push(sid.replace("/chargePercentage", ""));
                 visit(idx);
             }
@@ -119,6 +140,8 @@ Item {
             property alias pctStatus: pctSensor.status
             property alias rateValue: rateSensor.value
             property alias rateStatus: rateSensor.status
+            property alias designValue: designSensor.value
+            property alias designStatus: designSensor.status
             Sensors.Sensor {
                 id: pctSensor
                 sensorId: parent.modelData + "/chargePercentage"
@@ -128,6 +151,14 @@ Item {
             Sensors.Sensor {
                 id: rateSensor
                 sensorId: parent.modelData + "/chargeRate"
+                onValueChanged: sampler._tick++
+                onStatusChanged: sampler._tick++
+            }
+            // Design capacity: the system/peripheral discriminant and the
+            // multi-battery weight in one reading.
+            Sensors.Sensor {
+                id: designSensor
+                sensorId: parent.modelData + "/design"
                 onValueChanged: sampler._tick++
                 onStatusChanged: sampler._tick++
             }

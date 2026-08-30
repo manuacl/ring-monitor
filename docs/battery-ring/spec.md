@@ -78,9 +78,10 @@ Peripherals report `capacity`, `design` and `charge` as `0`. So:
 
 This is a *negative* test, which makes the degraded mode safe: a system
 battery that reported `design == 0` would render as a peripheral arc
-rather than vanish. **First implementation task: confirm on real laptop
-hardware that a system battery reports `design > 0` through
-ksystemstats.** If it does not, the spec needs a different discriminant
+rather than vanish. **Implemented** for the system/peripheral split and
+the weight; **still unverified on real laptop hardware** — this dev box
+has no system battery, so only the peripheral half of the discriminant
+has been observed. If it does not, the spec needs a different discriminant
 before the Plasma side can be written.
 
 Sensor ids must be matched with an anchored regex

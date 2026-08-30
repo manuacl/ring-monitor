@@ -40,9 +40,13 @@ Item {
     readonly property bool available: sampler._available
     property bool _available: false
 
-    // Cached discovery: battery base dirs + per-dir capacity weight.
+    // Cached discovery: battery base dirs + per-dir capacity weight, plus the
+    // unit family that weight was read in ("energy" µWh / "charge" µAh). The
+    // unit travels with the record because the two share no scale — see
+    // core/BatteryAggregate.js.
     property var _dirs: []
     property var _weights: ({})
+    property var _weightUnits: ({})
     property int _discoverAttempts: 0
     readonly property int _maxDiscoverAttempts: 60  // ~30 s at 2 Hz
 
@@ -51,20 +55,26 @@ Item {
         var entries = reader.listDir(base);
         var dirs = [];
         var weights = {};
+        var units = {};
         for (var i = 0; i < entries.length; i++) {
             if (!Battery.isBatteryDir(entries[i]))
                 continue;
             var dir = base + "/" + entries[i];
             // energy_full preferred; charge_full is the fallback for batteries
             // that only expose charge (µAh) rather than energy (µWh).
+            var unit = "energy";
             var weightRaw = reader.read(dir + "/energy_full");
-            if (!weightRaw || !weightRaw.trim())
+            if (!weightRaw || !weightRaw.trim()) {
+                unit = "charge";
                 weightRaw = reader.read(dir + "/charge_full");
+            }
             dirs.push(dir);
             weights[dir] = Battery.parseWeight(weightRaw);
+            units[dir] = unit;
         }
         sampler._dirs = dirs;
         sampler._weights = weights;
+        sampler._weightUnits = units;
     }
 
     function sample() {
@@ -83,6 +93,7 @@ Item {
             records.push({
                 "percent": pct,
                 "weight": sampler._weights[dir],
+                "weightUnit": sampler._weightUnits[dir],
                 "charging": Battery.isCharging(reader.read(dir + "/status"))
             });
         }

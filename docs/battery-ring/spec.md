@@ -99,8 +99,9 @@ brings that engine in for the charge state, the same source supplies a
 pretty names the peripheral rings need for their labels — removing the
 inference, the laptop-verification risk, and most of the
 `SensorTreeModel` walk. Deciding whether the Plasma adapter moves to the
-engine wholesale is the open question; `design > 0` stands until then. If it does not, the spec needs a different discriminant
-before the Plasma side can be written.
+engine wholesale is the open question; `design > 0` stands until then. If a
+laptop battery turns out to report `design == 0`, a different discriminant
+is needed.
 
 Sensor ids must be matched with an anchored regex
 (`/^power\/[A-Za-z0-9_-]+\/chargePercentage$/`), not a substring test:

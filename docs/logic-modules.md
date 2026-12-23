@@ -3,7 +3,8 @@
 The pure-logic `.js` modules live in one of two places, by usage:
 
 - **`contents/ui/core/`** — shared by both platforms (`MetricsCatalog`,
-  `ColorThemes`, `ReorderLogic`, `RingGeometry`, `UpdateCheck`).
+  `ColorThemes`, `ReorderLogic`, `RingGeometry`, `UpdateCheck`,
+  `BackgroundStyle`).
 - **`contents/ui/platforms/<p>/`** — used by only one platform, kept
   beside that platform's adapter so it isn't shipped as dead code to
   the other artifact: `platforms/standalone/` holds `ProcStatParser`,
@@ -103,6 +104,26 @@ to apply. Splitting them lets users on Plasma themes that break the
 auto-detect (Vapor, third-party look-and-feel themes that override
 the system color scheme) force the variant explicitly.
 
+## `BackgroundStyle.js`
+
+The halo geometry behind the optional widget background (issue #170),
+consumed by `core/WidgetBackground.qml` and `core/HaloCap.qml`.
+
+| Function | What it returns |
+|---|---|
+| `clampOpacity(value)` | `[0, 1]`; a non-number (unset key) yields `0`, never `NaN` |
+| `clampPercent(value, max)` | `[0, max]` (`max` defaults to `MAX_FEATHER_PERCENT`); a non-number yields `0` |
+| `ringBounds(cells)` | `{x, y, width, height, radius}` of the stadium hugging the rings: the union of the centred `min(w, h)` square each layout cell draws, `radius` = half the shorter side (the ring radius); `null` when no cell is sized yet |
+| `spreadBounds(bounds, pct)` | that stadium grown by `pct` % of its radius on every side, radius included |
+| `featherPixels(pct, w, h)` | width (px) of the fade band: `pct` % of the **shorter** side |
+| `haloGeometry(w, h, feather)` | the body rectangle, the gradient axis across it, the two half-disc caps (start, end, centre, arc direction) and the stops: `fadeStop` on the body, `capStop` on the radial caps, `edgeAlpha` (`0`, or `1` for a crisp edge so no special case is needed) |
+| `MAX_FEATHER_PERCENT` / `MAX_SPREAD_PERCENT` | `50` (the fade then starts at the centre line) / `100` (one ring radius of extra halo per side) |
+
+`haloGeometry` works along/across the strip and maps back to `(x, y)` per
+orientation, so one code path draws horizontal and vertical pills. Seams
+are rounded to whole pixels. Every function tolerates the pre-layout pass
+where sizes are `0` — it yields a crisp, empty halo, never `NaN`.
+
 ## `RingGeometry.js`
 
 All the size/stroke/sweep math from `Ring.qml`.
@@ -112,10 +133,10 @@ All the size/stroke/sweep math from `Ring.qml`.
 | `BASE_START_ANGLE` / `BASE_SWEEP_ANGLE` | 135° / 270° — the established arc shape |
 | `clampPercent(p)` | clamp to `[0, 100]`, NaN → 0 |
 | `sweepForPercent(p)` | percent → sweep angle in degrees |
-| `dimensionsFor(size)` | `{ ringStroke, ringRadius, nestedStroke, nestedGap, labelPx, valuePx }` |
+| `dimensionsFor(size, fontScale)` | `{ ringStroke, ringRadius, nestedStroke, nestedGap, labelPx, valuePx }`. Optional `fontScale` (default 1) multiplies **only** `labelPx` / `valuePx`; the pixel floors still apply, and a non-positive / non-finite value falls back to 1. |
 | `nestedRingLayout(ringRadius, ringStroke, preferredStroke, preferredGap, count)` | `{stroke, gap, radii}` for the thin CPU-cores rings nested *inside* the main ring (shrinks past `COMFORT_RING_COUNT` = 7) |
 | `equalRingLayout(ringRadius, preferredStroke, preferredGap, count)` | `{stroke, gap, radii}` for the **equal-thickness** disk partition rings that *replace* the main ring — outermost at `ringRadius`, shrinks past `DISK_COMFORT_RING_COUNT` = 5. `radii[0] === ringRadius`. |
-| `splitReadoutOffset(side, splitMode, stacked, size, valuePx)` | `{x, y}` centre offset for a split readout. `side` −1 = left/read, +1 = right/write. Flat (temperature split): horizontal ±18 % of size, one line. `stacked` (disk-I/O split, whose "0.1MB/s" readouts are too wide to share a line): diagonal — read up-left, write down-right — by 0.35×/0.45× valuePx. `!splitMode` → `{0,0}`. |
+| `splitReadoutOffset(side, splitMode, stacked, size, dims)` | `{x, y}` centre offset for a split readout. `side` −1 = left/read, +1 = right/write. `dims` = `dimensionsFor(size, fontScale)`. Flat (temperature split): horizontal ±18 % of size, one line, grown by `valuePx / baseValuePx` and capped so the readout (half-width `SPLIT_READOUT_HALF_WIDTH × valuePx`) stays inside the ring's inner edge — never below the unscaled ±18 %. `stacked` (disk-I/O split, whose "0.1MB/s" readouts are too wide to share a line): diagonal — read up-left, write down-right — by 0.35×/0.45× valuePx. `!splitMode` → `{0,0}`. |
 
 Why extract this? The earlier inline ternary chain in `Ring.qml`
 (`Math.max(4, Math.round(size * 0.055))` repeated five times) is the
@@ -295,6 +316,23 @@ unmounted" (see `DiskMetrics.resolveDiskRingIds`).
 Covered by `tests/mount-info.test.mjs` (which also text-guards the
 `MountInfo.qml` adapter surface — its plasma5support import keeps it out
 of `qmltestrunner`, same as the other Plasma adapters).
+
+## `RestartPending.js`
+
+Lives in `contents/ui/platforms/plasma/` — **plasma-only** (the
+standalone binary has no hot-update path). Decides whether an installed
+update is waiting for a plasmashell restart
+([#172](https://github.com/manuacl/ring-monitor/issues/172)); consumed by
+`RestartPending.qml`.
+
+| Member | Purpose |
+|---|---|
+| `readCommand(fileUrl)` | `cat '<path>'` for the package's `metadata.json`; the path is percent-decoded and single-quoted (the executable engine runs through a shell, and install paths can hold spaces or quotes). `""` for a non-`file://` URL. |
+| `parseInstalledVersion(stdout)` | `KPlugin.Version` from that JSON, `""` on garbage / missing key. |
+| `isRestartPending(running, installed)` | both non-empty and different — a downgrade counts too. |
+| `RESTART_COMMAND` | `systemctl --user restart plasma-plasmashell.service` when that unit is active, else a detached `plasmashell --replace` (sessions not started by systemd). The gate is `is-active`, not restart's exit code: with the unit installed but inactive, restart succeeds while its plasmashell exits at once, since one already runs. systemd does the restart on its own: the executable engine kills its child when plasmashell exits, which would cut a quit-then-start sequence in half. |
+
+Covered by `tests/restart-pending.test.mjs`.
 
 ## `ProcStatParser.js`
 
@@ -586,6 +624,7 @@ host path is active, and is the single tested source of truth shared by both
 |---|---|
 | `cornerToAnchorSpec(corner)` | `corner` → `{left, top}` booleans (which screen edges the margins inset from; `false` = right / bottom). Unknown corner → top-right. Used by the Wayland layer-shell path: `Main.qml` passes the spec to `wayland_layer_shell.cpp` `configure()`, which maps it to `LayerShellQt` anchor enums + `QMargins`. |
 | `computeX11Origin(corner, screenW, screenH, winW, winH, marginX, marginY, screenX, screenY)` | Absolute top-left `{x, y}` for the X11 / XWayland path, where the window is a managed toplevel positioned via `WindowAnchor.setGeometry`. Margins inset from the anchored edge; opposite-corner cases subtract the window extent so the content stays on-screen. Callers pass an already screen-capped `winW`/`winH`, and (new with #142) `screenX`/`screenY` are the virtual-desktop offsets of the target screen (0 for primary; non-zero for right-side/bottom-side monitors). |
+| `haloInsets(corner, pad, marginX, marginY)` | Room `{left, right, top, bottom}` around the rings for a spread background halo (#170), plus the `marginX`/`marginY` the window itself must now be inset by. Free sides get `pad`; an anchored side gets `min(pad, margin)` taken out of that margin, so the rings keep their on-screen position and the window never leaves the screen. |
 | `pickScreen(screens, name)` | From `Qt.application.screens` (array-like, NOT a JS Array — guard is length-based), return the screen whose `.name` matches (e.g. `"HDMI-1"`, `"DP-2"`). Returns `null` for an empty/unknown name or empty list — the CALLER owns the fallback (follow the window's current screen); the stored name is never modified. |
 
 The corner-set lives here as `CORNERS`; `AppearanceBody.qml` keeps its own

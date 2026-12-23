@@ -20,6 +20,9 @@ Platform.PlaceholderKCM {
     property alias cfg_windowMarginX: body.windowMarginX
     property alias cfg_windowMarginY: body.windowMarginY
     property alias cfg_textOpacity: body.textOpacity
+    property alias cfg_fontFamily: body.fontFamily
+    property alias cfg_fontWeight: body.fontWeight
+    property alias cfg_fontScalePercent: body.fontScalePercent
     property alias cfg_trackOpacity: body.trackOpacity
     property alias cfg_arcOpacity: body.arcOpacity
     property alias cfg_colorTheme: body.colorTheme
@@ -29,6 +32,11 @@ Platform.PlaceholderKCM {
     property alias cfg_textColorMode: body.textColorMode
     property alias cfg_customTextColorLight: body.customTextColorLight
     property alias cfg_customTextColorDark: body.customTextColorDark
+    property alias cfg_backgroundEnabled: body.backgroundEnabled
+    property alias cfg_backgroundColor: body.backgroundColor
+    property alias cfg_backgroundOpacity: body.backgroundOpacity
+    property alias cfg_backgroundSpread: body.backgroundSpread
+    property alias cfg_backgroundEdgeSoftness: body.backgroundEdgeSoftness
 
     // ColorPicker is platform-specific (Plasma wraps KQuickControls.ColorButton,
     // standalone wraps a plain Button + QtQuick.Dialogs.ColorDialog).

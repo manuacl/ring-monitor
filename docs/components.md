@@ -196,14 +196,94 @@ used by the ring color, so a user on a transparent panel or on the
 standalone build can pin the text to whatever reads best against their
 wallpaper.
 
+**Background halo.** `backgroundEnabled` (default `false`) turns on the
+optional halo painted behind the rings by
+[`WidgetBackground.qml`](#widgetbackgroundqml); `backgroundColor`,
+`backgroundOpacity`, `backgroundSpread` and `backgroundEdgeSoftness`
+describe it. Off by default,
+so the historic look — rings straight on the wallpaper — is untouched.
+The controls live in their own `core/BackgroundSettings.qml`
+(`AppearanceBody` was at the 500-line cap) and `AppearanceBody` re-exposes
+their properties by alias, so both hosts bridge them like every other key.
+A single colour, not the light/dark pair the ring and text colours use:
+the halo is matched against the wallpaper, which does not follow the
+system colour scheme.
+
+**Font.** `fontFamily` (default `""` = the system font), `fontWeight`
+(default `300`, Qt's `Font.Light`) and `fontScalePercent` (default `100`,
+range 50–150) style the text on the rings, on both hosts. The controls live
+in `core/FontSettings.qml` (same reason as the halo: the 500-line cap) and
+`AppearanceBody` re-exposes the three properties by alias. The family list is
+`Qt.fontFamilies()`, injected through the `availableFamilies` property so tests
+don't depend on the fonts of the machine; index 0 is "System default" (empty
+string). A stored family that isn't installed on this machine shows
+"System default" **without writing the store** — only a user pick writes, so
+the name survives until the font is back (same rule as the Screen combo). The
+weight combo lists every hundred from 100 (Thin) to 900 (Black), the whole
+range `main.xml` accepts, so a stored value always shows itself; an off-grid
+hand-edited weight shows the nearest entry. How `Ring` applies them:
+[Ring → Font](#font).
+
+## `WidgetBackground.qml`
+
+A stadium (pill) drawn behind the rings by one `Shape`, mounted by each
+host (`contents/ui/main.qml`, `platforms/standalone/Main.qml`) from the
+`configStore` background keys. The geometry and stops come from the pure
+module [`BackgroundStyle.js`](logic-modules.md#backgroundstylejs).
+
+**Shaped on the rings, not the host.** Each host passes its `MainContent`
+as `rings`, and `BackgroundStyle.ringBounds()` unions the centred
+`min(w, h)` square every `Ring` delegate draws in its cell. The caps get
+the ring radius, so they follow the end rings (rounded top and bottom in a
+vertical strip, left and right in a horizontal one). Reading the layout
+instead of the host matters on Plasma, where a desktop applet can be
+resized bigger than the strip — the cells grow, the rings stay centred
+squares, the halo stays on them. The binding walks `rings.children` (only
+`Ring` delegates carry `size`, so the `Repeater` is skipped) and tracks
+each cell's geometry. Both items fill the same parent, which is what makes
+the cell coordinates valid in the halo's space. With no `rings` the halo
+is the stadium inscribed in the item.
+
+**Size.** `backgroundSpread` (0-100 % of the ring radius, default `0` =
+hugging the rings) grows the stadium on every side, caps included, so they
+stay concentric. A spread halo is drawn past the host's edge: Plasma does
+not clip an applet. The standalone window, which would, grows by the same
+`round(ring radius × spread %)` around the rings instead
+(`WindowPlacement.haloInsets`): on its anchored sides the room is borrowed
+from `windowMarginX/Y`, so the rings keep their on-screen position and the
+margins still set the rings' distance from the screen edge. A halo wider
+than the margin is cut by the screen edge rather than pushing the window
+off-screen (off-screen placement is compositor-dependent under
+layer-shell).
+
+**Soft edge.** `backgroundEdgeSoftness` (0-50 % of the stadium's shorter
+side, default `0` = crisp) is the band over which the alpha falls linearly
+to 0. It is painted, not blurred: a linear `LinearGradient` across the
+straight body and a `RadialGradient` on each half-disc cap (`HaloCap.qml`),
+which agree on the distance to the edge at the seam, so they meet without
+a step. A `MultiEffect` blur was tried first and dropped: it spreads the
+edge both ways, which reads as the plate shrinking rather than fading. At
+50 % the fade starts at the centre line — a glow with no solid core. The
+path seams sit on whole pixels so the anti-aliased edges of adjacent paths
+don't overlap into a line.
+
+On the Plasma side this forced one structural change: `fullRepresentation`
+used to *be* `MainContent`, whose root is a `GridLayout` — a layout hands
+every child a cell, so the halo cannot be a child of it. The
+representation is now a wrapper `Item` holding the halo and the body as
+siblings, forwarding `contentBody.implicitWidth/Height` so the panel
+allocation stays driven by the rings exactly as before (see § `MainContent.qml`
+— implicit dimensions below). The standalone `Window` root has no such
+constraint; the halo is anchored to fill it, then shaped on the rings.
+
 ## `MainContent.qml` — implicit dimensions
 
 `MainContent` is a `GridLayout` of N square rings (`Ring.qml`
-delegates inside a `Repeater`). It's mounted on the Plasma host
-(`contents/ui/main.qml`) as `fullRepresentation` **with no
+delegates inside a `Repeater`). On the Plasma host
+(`contents/ui/main.qml`) its `fullRepresentation` is a wrapper `Item`
+that forwards `contentBody.implicitWidth/Height` **with no
 `Layout.preferredWidth/Height` override**, so the panel allocation
-is driven entirely by the layout's auto-computed `implicitWidth` /
-`implicitHeight`. Sizing them wrong squashes every ring in the
+is driven entirely by the layout's auto-computed implicits. Sizing them wrong squashes every ring in the
 panel slot — there is no auto-correction downstream.
 
 The layout's implicits are derived from the **delegate** Layout
@@ -281,6 +361,9 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `textColor` | `"#eeeeee"` | value/label color — same injection |
 | `unit` | `"%"` | string appended to the rendered value |
 | `textOpacity` / `trackOpacity` / `arcOpacity` | `1.0` / `0.15` / `1.0` | per-layer opacity |
+| `fontFamily` | `""` | font family of the label and values; empty = the application font (see [Font](#font)) |
+| `fontWeight` | `Font.Light` | weight of the large centre readouts only; the small label keeps the regular weight |
+| `fontScale` | `1.0` | multiplier on `labelPx` / `valuePx` (the ring geometry does not change); `MainContent` passes `fontScalePercent / 100` |
 | `nestedValues` | `[]` | optional 0–100 array → thin concentric rings nested *inside* the main ring (CPU cores) |
 | `equalValues` | `[]` | optional 0–100 array → equal-thickness concentric rings that *replace* the main arc, one per selected disk partition. When non-empty the main/split arcs hide and the centre shows `rawValue` (the parent passes the partition average). Distinct from `nestedValues`, which keeps the main ring. |
 | `equalColors` | `[]` | optional per-index colors aligned to `equalValues` (issue #67) — entry `i` colors ring `i`; a missing/empty entry falls back to `ringColor`. Default `[]` keeps every disk ring on the shared color. `MainContent` fills it from `DiskMetrics.resolveRingColors`. |
@@ -293,7 +376,7 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `splitValueOverride` | `""` | same as `valueOverride` for the split-right readout (the diskIo write half); empty → the `Math.round(splitRawValue) + splitUnit` path. |
 | `unitSmall` | `false` | render the unit suffix smaller (`<font size="1">`) and tight against the number — no leading space — so a long unit doesn't crowd it. Set only by the disk-I/O ring (its "MB/s"); other rings keep the full-size unit. Uses `<font size>` because Qt's StyledText ignores a CSS `font-size:` span (measured). |
 | `splitStacked` | `false` | in split mode, stack the two readouts diagonally (left/read up-and-left toward its half-arc, right/write down-and-right) instead of side-by-side on one line. Set by the disk-I/O split ring, whose "0.1MB/s" readouts are too wide to share a line; temperature split (short "45°C") stays flat. Offsets from [`RingGeometry.splitReadoutOffset`](logic-modules.md#ringgeometryjs). |
-| `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses slowly. Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` is true. |
+| `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses slowly. Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` or `updateChecker.restartPending` is true. |
 
 ### Split mode
 
@@ -315,7 +398,10 @@ endpoints don't overlap when both halves reach the midpoint. Both
 the active arcs and the static tracks use the same shortened sweep.
 
 The center value text shrinks to 75% of `valuePx` and shifts ±18% of
-the ring's size on either side of the geometric center; the new
+the ring's size (grown with the text, bounded by the inner edge — see
+[Font](#font)) on either side of the geometric center —
+empirically the most balanced spot for two 2-3-char readouts in a 180px
+ring, clear of the gap label below; the new
 `splitValueText` shows the raw °C reading with `splitUnit` suffix.
 Cores rings (`nestedValues`) keep their full 270° sweep — they sit
 below the value text and overlap is by design (the cores arcs render
@@ -357,6 +443,41 @@ default `1.0` factors. Props: `radius`, `stroke`, `value` (0–100),
 `size = Math.min(width, height)` drives all derived dimensions via
 `RingGeometry.dimensionsFor(size)`. Below ~40 px the floors kick in
 (`ringStroke ≥ 4`, `labelPx ≥ 8`, …) so the gauge stays legible.
+
+The implicit size is intentionally zero: the parent (the `GridLayout` in
+`MainContent` on standalone, or the Plasma panel slot) decides the ring's
+bounding box and `Ring` scales to it via `size`. A hardcoded 180 made the
+layout's natural size win over `MainContent`'s
+`implicitWidth: configStore.ringSize`, so the standalone "Window width" slider
+did nothing. Plasma never relied on these implicits.
+
+### Font
+
+`fontFamily`, `fontWeight` and `fontScale` style the three texts (value, split
+value, label):
+
+- **Family** — empty falls back to `Qt.application.font.family`. Assigning
+  `font.family: ""` is not guaranteed to mean "the app font", so the fallback
+  is explicit.
+- **Weight** — applies to the big readouts only; the small label stays regular,
+  as before the setting existed. `Font.Light` is the default, so an upgrade
+  changes nothing.
+- **Scale** — a multiplier on `labelPx` and `valuePx` only
+  (`RingGeometry.dimensionsFor(size, fontScale)`); the stroke, radius and nested
+  rings do not move, and the pixel floors still apply after scaling. An invalid
+  scale (`≤ 0`, `NaN`) falls back to `1`, and one outside 0.5–1.5 is clamped
+  there (the standalone ini store doesn't enforce `main.xml`'s range). The
+  split readouts spread out with the text: the stacked offset follows
+  `valuePx`; the flat one (temperature) grows its ±18 % by the *rendered*
+  growth (`valuePx / baseValuePx`, so a floored scale-down keeps the spacing)
+  and stops where the readout would reach the ring's inner edge. The label
+  elides past the 90° gap (~0.6 × size) but never narrower than its unscaled
+  width, so the default scale never cuts a label. The update badge keeps the
+  unscaled label size (`dims.baseLabelPx`): it is not text. At 150 % the
+  centre value overlaps the nested CPU-core rings, as the split readouts
+  already do by design (the core arcs render at reduced opacity).
+
+The tooltips keep the system font on purpose: the setting is about the rings.
 
 ### Animation
 
@@ -912,6 +1033,9 @@ future reader) consumes `configStore.X` instead of reaching into
 | `localVersion` | `string` | `Plasmoid.metaData.version` — exposed here so `core/UpdateChecker.qml` can compare against the cached remote without importing Plasma |
 | `orientation` | `string` | `Plasmoid.configuration.orientation` |
 | `ringSize` | `int` | `Plasmoid.configuration.ringSize` — window WIDTH (px) in standalone; drives the autosize and the rings fill it 100% (vertical = N square rings stacked; horizontal = N square rings side-by-side, each `ringSize/N` wide). In Plasma the panel container may still stretch / shrink the widget regardless. Default 180, range 80-800. |
+| `fontFamily` | `string` | `Plasmoid.configuration.fontFamily` — `""` = system font |
+| `fontWeight` | `int` | `Plasmoid.configuration.fontWeight` — Qt font weight of the centre values (default 300) |
+| `fontScalePercent` | `int` | `Plasmoid.configuration.fontScalePercent` — 50–150, default 100 |
 | `textOpacity` | `real` | `Plasmoid.configuration.textOpacity` |
 | `trackOpacity` | `real` | `Plasmoid.configuration.trackOpacity` |
 | `arcOpacity` | `real` | `Plasmoid.configuration.arcOpacity` |
@@ -922,6 +1046,11 @@ future reader) consumes `configStore.X` instead of reaching into
 | `textColorMode` | `string` | `Plasmoid.configuration.textColorMode` (`system` follows `Kirigami.Theme.textColor`; `custom` picks between the two below) |
 | `customTextColorLight` | `color` | `Plasmoid.configuration.customTextColorLight` |
 | `customTextColorDark` | `color` | `Plasmoid.configuration.customTextColorDark` |
+| `backgroundEnabled` | `bool` | `Plasmoid.configuration.backgroundEnabled` — the halo behind the rings (#170), off by default |
+| `backgroundColor` | `color` | `Plasmoid.configuration.backgroundColor` |
+| `backgroundOpacity` | `real` | `Plasmoid.configuration.backgroundOpacity` |
+| `backgroundSpread` | `int` | `Plasmoid.configuration.backgroundSpread` — % of the ring radius the halo extends past the rings |
+| `backgroundEdgeSoftness` | `int` | `Plasmoid.configuration.backgroundEdgeSoftness` — % of the halo's shorter side faded to transparent |
 
 **Implemented as an Item, not a singleton.** `Plasmoid` is a context
 property injected by the Plasma shell on the QML root scope, so it
@@ -1165,6 +1294,35 @@ by ksysguard, are unaffected).
 Text-guarded by `tests/mount-info.test.mjs` (alongside the pure
 `parseMountPairs` tests) — same reason as the other Plasma adapters: its
 plasma5support import keeps it out of `qmltestrunner`.
+
+### `RestartPending.qml` / `RestartBanner.qml`
+
+Plasma adapter + config-dialog banner for an update installed while
+plasmashell keeps the old widget loaded
+([#172](https://github.com/manuacl/ring-monitor/issues/172)). A KDE Store
+/ Discover update replaces the package on disk, but the running widget —
+and `Plasmoid.metaData.version` — stay on the version loaded at shell
+startup (verified live on Plasma 6.7.5, in both the widget and the config
+dialog). The config dialog, however, loads the **new** pages from disk, so
+settings added by the update show up and do nothing (the #170 report).
+
+`RestartPending.qml` reads the package's own `metadata.json`
+(`Qt.resolvedUrl("../../../../metadata.json")`, so it works wherever the
+package is installed) through the plasma5support `executable` engine and
+compares its `KPlugin.Version` with `Plasmoid.metaData.version`, via
+[`RestartPending.js`](logic-modules.md#restartpendingjs).
+
+| Member | Description |
+|---|---|
+| `restartPending` (readonly bool) | both versions known and different |
+| `active` (property bool) | when `false` no subprocess runs |
+| `pollMs` (property int) | re-read cadence (default 5 min) |
+| `restartPlasma()` (function) | runs `RestartPending.RESTART_COMMAND` — only ever on a user click |
+
+Consumers: `main.qml` feeds `UpdateChecker.restartPending` (the in-widget
+badge), and `RestartBanner.qml` — a `Kirigami.InlineMessage` with a
+"Restart Plasma" action — is the `header` of `PlaceholderKCM`, so every
+config page carries it. Text-guarded by `tests/restart-pending.test.mjs`.
 
 ### `ProcessSampler.qml` (one per platform)
 
@@ -1451,6 +1609,7 @@ public surface with a different write layer).
 | `localVersion` / `remoteVersion` / `acknowledgedVersion` (readonly) | mirrored from `configStore` — single source of truth |
 | `platform` (string) | which build is running — `"plasma"` / `"standalone"`, wired by each adapter. Gates which releases notify (issue #89); empty disables the filter |
 | `updateAvailable` (readonly bool) | drives the badge and the AboutBody status block; computed via `UpdateCheck.shouldNotify` (scope-filtered by `platform`) |
+| `restartPending` (bool, input) | Plasma only ([#172](https://github.com/manuacl/ring-monitor/issues/172)): an update is installed but plasmashell still runs the old widget. `main.qml` binds it from [`RestartPending.qml`](#restartpendingqml); it lights the same badge as `updateAvailable`. Always `false` on standalone (no hot-update path). |
 | `check()` (function) | force a network probe, bypassing the TTL gate |
 | `acknowledge()` (function) | persists "Got it" — sets `acknowledgedVersion = remoteVersion` |
 | `openStorePage()` (function) | `Qt.openUrlExternally` to the KDE Store entry (where the user-facing changelog lives) |

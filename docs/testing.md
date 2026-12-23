@@ -54,6 +54,8 @@ Pure-logic tests for `core/*.js` modules:
 | `mem-info-parser.test.mjs` | `/proc/meminfo` parser + `usagePercent` (RAM) + `diskUsagePercent` (df formula) |
 | `hwmon-temp-discovery.test.mjs` | sensorTemp picker (standalone): stable hwmon id grammar (`<chip>/temp<N>`, `@<device>` on chip-name collisions), catalog build, `resolveSensorPath` |
 | `update-check.test.mjs` | semver + notification gating for the in-widget update badge |
+| `restart-pending.test.mjs` | installed-vs-loaded version check (#172): `metadata.json` read command + shell quoting, version parse, pending predicate; text-guards the `RestartPending.qml` path depth and the badge / banner wiring |
+| `background-style.test.mjs` | halo geometry: ring bounds, spread, feather band, body/cap paths and stops per orientation, clamping |
 
 Text-level guards (Plasma adapter — `org.kde.plasma.plasmoid` /
 `org.kde.ksysguard.sensors` imports aren't in the CI container):
@@ -86,7 +88,7 @@ guard can't see (binding flow, signal emission, layout):
 
 | File | Covers |
 |---|---|
-| `tst_Ring.qml` | label / value / unit rendering, sweep angles, `nestedValues` count, split mode, `rawValue` override |
+| `tst_Ring.qml` | label / value / unit rendering, sweep angles, `nestedValues` count, split mode, `rawValue` override, font family / weight / scale, label elide, badge unscaled |
 | `tst_MetricRow.qml` | row layout, checkbox state, `extraContent`, disabled cascade |
 | `tst_DraggableList.qml` | `rowModel` forwarding, drag scenarios, no-op drags |
 | `tst_MetricsBody.qml` | order CSV ↔ model, `isEnabled` / `setEnabled`, descriptions, `tempUnit` radios |
@@ -94,6 +96,10 @@ guard can't see (binding flow, signal emission, layout):
 | `tst_SensorTempSettings.qml` | property round-trip, per-field `*Edited` signal wiring, spinbox cross-clamp |
 | `tst_TempRangeSettings.qml` | min/max SpinBox round-trip, cross-clamp, °C↔°F display conversion |
 | `tst_AppearanceBody.qml` | opacity sliders bind two-way, mode radios |
+| `tst_BackgroundSettings.qml` | background enable gate, colour/opacity/size/softness controls bind two-way |
+| `tst_FontSettings.qml` | family / weight / size-scale controls bind two-way; an uninstalled stored family is not overwritten; every schema weight (100–900) shows itself |
+| `tst_WidgetBackground.qml` | visibility gate, stadium shaped on the ring layout, spread, colour/opacity + fade stops |
+| `tst_HaloCap.qml` | half-disc cap path + arc direction, radial fade centre and stops |
 | `tst_MainContent.qml` | ring composition + theme propagation |
 | `tst_AboutBody.qml` | version display + update-badge wiring |
 | `tst_Theme.qml` | Kirigami theme passthrough + `Qt.styleHints` live light/dark |

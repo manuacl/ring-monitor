@@ -13,6 +13,9 @@ import org.kde.kcmutils as KCM
 // from main.xml; every page must extend this base). Rationale:
 // docs/config-dialog.md § Gotcha 1.
 KCM.SimpleKCM {
+    // Rides the shared base so every page warns about a pending restart (#172).
+    header: RestartBanner {}
+
     property var cfg_metricOrder
     property var cfg_metricOrderDefault
     property var cfg_enabledMetrics
@@ -73,6 +76,12 @@ KCM.SimpleKCM {
     property var cfg_windowMarginYDefault
     property var cfg_textOpacity
     property var cfg_textOpacityDefault
+    property var cfg_fontFamily
+    property var cfg_fontFamilyDefault
+    property var cfg_fontWeight
+    property var cfg_fontWeightDefault
+    property var cfg_fontScalePercent
+    property var cfg_fontScalePercentDefault
     property var cfg_trackOpacity
     property var cfg_trackOpacityDefault
     property var cfg_arcOpacity
@@ -91,6 +100,16 @@ KCM.SimpleKCM {
     property var cfg_customTextColorLightDefault
     property var cfg_customTextColorDark
     property var cfg_customTextColorDarkDefault
+    property var cfg_backgroundEnabled
+    property var cfg_backgroundEnabledDefault
+    property var cfg_backgroundColor
+    property var cfg_backgroundColorDefault
+    property var cfg_backgroundOpacity
+    property var cfg_backgroundOpacityDefault
+    property var cfg_backgroundSpread
+    property var cfg_backgroundSpreadDefault
+    property var cfg_backgroundEdgeSoftness
+    property var cfg_backgroundEdgeSoftnessDefault
     property var cfg_tempUnit
     property var cfg_tempUnitDefault
     property var cfg_checkForUpdatesEnabled

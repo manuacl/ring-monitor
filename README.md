@@ -30,6 +30,7 @@ usage ring; the unit follows your locale (°C / °F).
   custom accent and text colors with separate light- and dark-mode values.
 - **Layout** — horizontal or vertical, with adjustable track / arc / text
   opacity.
+- **Typography** — pick the font family, weight and size of the ring text.
 - **Reorder & toggle** — drag rings to reorder, click to show or hide, all from
   the config dialog.
 - **Update notifications** — an in-widget badge when a newer release is published
@@ -50,6 +51,11 @@ The easiest way — no terminal, and Plasma will offer updates:
 It's then available in the **Add Widgets** panel. The widget is published
 on the KDE Store at <https://www.opendesktop.org/p/2360410> — you can also
 browse the page there directly.
+
+> **After updating**, log out and back in (or run
+> `systemctl --user restart plasma-plasmashell.service`). Plasma keeps the
+> old version running until the shell restarts, so new settings show up in
+> the config dialog but have no effect yet.
 
 #### Manual install (from source)
 

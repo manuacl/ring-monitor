@@ -1,11 +1,11 @@
 # Changelog
 
 **Every PR** adds a `### Technical` entry under `## [Unreleased]` — the
-per-PR implementation log. When a release is **tagged** (a `bump:*`-labelled
-PR merges), its **user-facing** summary (Added / Changed / Fixed — what
-changed for someone running the widget) is written at the top of the new
-version section, **grouping all changes since the last tag**, with the
-accumulated Technical detail moved underneath. A PR that changes only docs
+per-PR implementation log. A PR that **cuts a release** (`bump:*`-labelled)
+also writes the **user-facing** summary (Added / Changed / Fixed — what
+changed for someone running the widget) under `## [Unreleased]`, **grouping
+all changes since the last tag**; the release pipeline promotes the block to
+the new version section, with the accumulated Technical detail underneath. A PR that changes only docs
 or CI (nothing to log technically) adds a single `### Other` one-liner
 instead — neither user-facing nor technical. Entries before 0.7.0 are
 user-facing only.
@@ -23,6 +23,52 @@ user-facing only.
 
 - refactor(ui): battery-ring review follow-ups (#94). Extracted the standalone battery sampling out of `MetricsBackend._sample()` into a dedicated `platforms/standalone/BatterySampler.qml` (mirrors the Plasma adapter; relieves the at-cap backend) with **cached discovery** — the battery dir set + capacity weights resolve once (bounded warm-up re-list, then settle) so a 2 Hz tick reads only `capacity`+`status`, and a battery-less desktop never re-lists; availability is now a **change-gated scalar** so `availableMetrics` no longer hands `MainContent` a fresh object every poll (ring-strip rebuild at 2 Hz). Plasma `BatterySampler` now uses **one** Instantiator whose delegate holds both per-battery sensors (was two zipped by index → could drop a battery for a frame mid model-change). `BatteryStatus.parseCapacity` clamps to [0,100] at the parse boundary (buggy ECs report 105). Battery percent now flows through the uniform `metricValue("battery")` accessor on both adapters instead of a bespoke `MainContent` branch.
 - fix(ui): battery ring counts only system batteries, weighted by design capacity (#94). ksystemstats' power plugin wraps every `Solid::Battery`, so wireless mice/keyboards/headsets were averaged into the ring — a battery-less desktop showed a BAT gauge at the mouse+keyboard average. Probed against the live daemon: peripherals report `capacity`/`design`/`charge` as `0`, so a positive `design` both classifies a system battery and supplies its capacity weight (classification waits for the sensor to reach `Ready`, so a desktop never flashes a ring during warm-up). This also retires the `weight: 1` premise that "ksysguard does not cheaply expose per-battery capacity" — it does, and equal weights made the same dual-battery laptop report a different percentage on each host. Sensor ids are now matched with an **anchored** pattern (the tree also surfaces regex matcher nodes). `BatteryAggregate` degrades weighting **all-or-nothing** instead of per record: zeroing one record's weight kept that battery counted as present while contributing nothing, so a 3 Wh + 72 Wh pack missing one capacity file reported essentially the other battery alone. Records now carry `weightUnit`, and a fold mixing µWh (`energy_full`) with µAh (`charge_full`) falls back to an arithmetic mean rather than comparing magnitudes with no common scale. `BatteryStatus.parseWeight` returns `NaN` rather than `1` for an absent/garbage file, so that fallback actually triggers.
+
+### Other
+
+- The GitHub Release body ends with a link to the KDE Store page (not on standalone-only `-s` releases), for the manual `.plasmoid` upload.
+
+## [0.19.0] — 2026-10-30
+
+### Added
+
+- Adjustable ring font: family, value weight and text size (50–150 %) in Appearance → Font, on both Plasma and the standalone app.
+
+### Technical
+
+- Adjustable ring font: three new Appearance keys — `fontFamily` (`""` = system font), `fontWeight` (Qt weight, default 300 = the previous fixed `Font.Light`) and `fontScalePercent` (50–150, default 100) — wired through all six config touch points (`main.xml`, both `ConfigStore`s, `PlaceholderKCM`, the `configAppearance` aliases, the standalone `SettingsDialog` bridge map). The controls live in the new `core/FontSettings.qml` (`AppearanceBody` was at the 500-line cap) and apply to the ring value/label text only; weight applies to the large readouts, the label keeps its regular weight. `RingGeometry.dimensionsFor(size, fontScale)` scales only `labelPx` / `valuePx` (floors kept, invalid → 1). An empty family falls back to `Qt.application.font.family`. The weight combo covers all nine Qt weights (100–900, the schema range); out-of-range stored values are clamped (scale in `dimensionsFor`, weight in `MainContent`) since the standalone ini store skips `main.xml`'s bounds. The flat split readouts spread by the rendered text growth, bounded by the ring's inner edge (`splitReadoutOffset(…, size, dims)`); the bottom label elides only past the gap and never at the default scale; the update badge keeps its unscaled size (`dims.baseLabelPx`). Tests: `ring-geometry.test.mjs`, `tst_FontSettings.qml`, plus font cases in `tst_Ring` / `tst_AppearanceBody` / `tst_MainContent` and the settings-dialog bridge guard.
+
+## [0.18.0] — 2026-09-24
+
+### Added
+
+- After an update from the KDE Store or Discover, the widget now tells you when Plasma is still running the previous version: the update dot lights up, and the settings window shows a banner with a **Restart Plasma** button (#172). Previously, new settings could appear in the settings window and do nothing until you logged out. This works from the next update onward.
+
+### Fixed
+
+- The **Metrics** settings page opens instantly again instead of freezing for about a second (#175).
+
+### Technical
+
+- Metrics config page no longer freezes ~1.6 s on open (#175). The ksysguard `SensorTreeModel` emits one `rowsInserted` per node (~300) in a single event-loop turn, and the three Plasma walkers (`MetricsBackend`, `DiskPartitions`, `TempSensorDiscovery`) re-walked the whole tree on each — O(n²) on the GUI thread. Each handler now restarts a zero-interval `Timer`, coalescing the burst into one walk; `TempSensorDiscovery._rebuild` gets the same treatment for its per-probe signals. Guarded by `tests/sensor-tree-coalescing.test.mjs`.
+
+- Restart-pending detection (#172): `platforms/plasma/RestartPending.{js,qml}` compares the package's on-disk `metadata.json` version (read through the plasma5support executable engine) with the loaded `Plasmoid.metaData.version`. `UpdateChecker.restartPending` lights the existing update badge; `RestartBanner.qml`, the `PlaceholderKCM` header, warns on every config page and offers a "Restart Plasma" action (`systemctl --user restart plasma-plasmashell.service` when that unit runs the shell, else a detached `plasmashell --replace`). Tests: `restart-pending.test.mjs`, `tst_MainContent` SCENARIO.
+
+### Other
+
+- ci: `scripts/build-kirigami6.sh` and `scripts/build-layer-shell-qt.sh` fall back to KDE's GitHub mirror when invent.kde.org is down (a 502 there failed the AppImage job on #173).
+
+- README: restart Plasma after a KDE Store update, or new settings appear but do nothing until then (#170).
+
+## [0.17.0] — 2026-09-23
+
+### Added
+
+- Optional **background halo** behind the rings (#170): a soft glow shaped like the ring strip, rounded around the first and last rings. Pick its colour and opacity, make it bigger than the rings, and fade its edge into the wallpaper. Off by default — the widget stays transparent unless you turn it on (Appearance → Background).
+
+### Technical
+
+- feat(appearance): optional background halo behind the rings (#170). Five new Appearance keys — `backgroundEnabled` (default `false`, so the widget stays fully transparent), `backgroundColor`, `backgroundOpacity`, `backgroundSpread` (0-100 % of the ring radius added around the rings) and `backgroundEdgeSoftness` (0-50 % of the halo's shorter side faded linearly to transparent) — render through the new `core/WidgetBackground.qml`: a stadium drawn by one `Shape`, shaped on the ring layout rather than the host (each host passes its `MainContent` as `rings`; `BackgroundStyle.ringBounds()` unions the square each `Ring` draws in its cell), so the caps follow the end rings and the halo stays on them when a Plasma applet is resized bigger than the strip. The soft edge is painted, not blurred — a `LinearGradient` across the body and a `RadialGradient` on each half-disc cap (`core/HaloCap.qml`), seams on whole pixels; a `MultiEffect` blur read as the plate shrinking. Geometry lives in the pure `core/BackgroundStyle.js`. On Plasma, `fullRepresentation` is now a wrapper `Item` holding the halo and `MainContent` as siblings — a `GridLayout` gives every child a cell — forwarding `contentBody.implicitWidth/Height` so the panel allocation stays ring-driven. The controls live in their own `core/BackgroundSettings.qml` (`AppearanceBody` was at the 500-line cap, which also cost two over-long comment blocks, now pointers to `docs/`), with `AppearanceBody` re-exposing the properties by alias so the `cfg_*` bridge and the standalone `_bridgeMap` carry them like every other key. In standalone the window grows around the rings to make room for a spread halo (`WindowPlacement.haloInsets`), borrowing from `windowMarginX/Y` on the anchored sides so the rings stay put on screen; a halo wider than the margin is cut by the screen edge instead of pushing the window off-screen.
 
 ### Other
 

@@ -4,25 +4,9 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import "ColorThemes.js" as ColorThemes
 
-// Body of the Appearance config page. Owns the form layout, the
-// RadioButtons, and the three opacity sliders.
-//
-// Bidirectional state is exposed as plain QML properties; the wrapper
-// (configAppearance.qml) bridges them to Plasma's cfg_* magic via
-// `property alias` declarations. The body never touches Plasmoid
-// configuration directly.
-//
-// The ColorPicker control is platform-dependent (Plasma wraps
-// KQuickControls.ColorButton, standalone wraps a plain Button +
-// QtQuick.Dialogs.ColorDialog), so the body takes it as a Component
-// the wrapper injects. Keeps `core/` free of any `org.kde.*` import
-// except Kirigami — the platform isolation invariant documented in
-// `core/CLAUDE.md`.
-//
-// i18n strings use qsTr() rather than Plasma's i18n() — Qt's
-// translation framework works in both the Plasma applet runtime and
-// a future standalone build, while i18n() requires KF6 runtime. See
-// docs/plasma-isolation/plan.md.
+// Body of the Appearance config page. State is plain properties the hosts
+// bridge (Plasma cfg_* aliases, standalone dialog); ColorPicker is injected
+// and strings use qsTr() to stay Plasma-free: docs/components.md § Body components.
 
 Kirigami.FormLayout {
     id: body
@@ -34,23 +18,14 @@ Kirigami.FormLayout {
     // `platforms/standalone/ColorPicker.qml` honour this.
     property Component colorPickerComponent
 
-    // The window-placement controls (anchor corner + per-axis margins)
-    // are only consumed by the standalone Window anchoring code
-    // (platforms/standalone/Main.qml). Inside a Plasma panel the slot
-    // position is set by plasmashell, so they are dead UI there — hide
-    // by default, and let the standalone SettingsDialog flip them on.
-    // Same pattern as AboutBody's `autostartAvailable`.
+    // Standalone-only controls (plasmashell owns the Plasma slot
+    // position): docs/components.md § AppearanceBody.
     property bool windowPlacementVisible: false
 
-    // Hidden by default (standalone SettingsDialog flips it on), same gate
-    // as windowPlacementVisible: the slider is a near-no-op on Plasma where
-    // the fixed frame dominates the layout. Full rationale: docs/components.md
-    // § AppearanceBody.
+    // Standalone-only (inert on Plasma): docs/components.md § AppearanceBody.
     property bool ringSpacingVisible: false
 
-    // Hidden by default (standalone SettingsDialog flips it on). The slider
-    // is inert on Plasma (dragged frame overrides implicit size). Full rationale:
-    // docs/components.md § AppearanceBody.
+    // Standalone-only (inert on Plasma): docs/components.md § AppearanceBody.
     property bool ringSizeVisible: false
 
     // ── Bridged via aliases in the wrapper (cfg_orientation ↔ body.orientation, etc.) ──
@@ -71,6 +46,16 @@ Kirigami.FormLayout {
     property string textColorMode: "system"
     property color customTextColorLight: "#232629"
     property color customTextColorDark: "#fcfcfc"
+    // Background halo (#170). The values live on BackgroundSettings
+    // below; aliased here so both hosts bridge them like every other key.
+    property alias backgroundEnabled: backgroundSettings.backgroundEnabled
+    property alias backgroundColor: backgroundSettings.backgroundColor
+    property alias backgroundOpacity: backgroundSettings.backgroundOpacity
+    property alias backgroundSpread: backgroundSettings.backgroundSpread
+    property alias backgroundEdgeSoftness: backgroundSettings.backgroundEdgeSoftness
+    property alias fontFamily: fontSettings.fontFamily
+    property alias fontWeight: fontSettings.fontWeight
+    property alias fontScalePercent: fontSettings.fontScalePercent
 
     // Built once at load time — the labels go through qsTr() so xgettext
     // picks them up, while ColorThemes.js stays free of i18n machinery.
@@ -158,9 +143,6 @@ Kirigami.FormLayout {
         }
     }
 
-    // Window placement — anchor corner + per-axis inset from that
-    // corner's edges. Standalone-only (Plasma slot position is
-    // plasmashell's job), so hidden via `windowPlacementVisible`.
     // Margin semantics: platforms/standalone/WindowPlacement.js.
     RowLayout {
         Kirigami.FormData.label: qsTr("Anchor corner:")
@@ -324,12 +306,8 @@ Kirigami.FormLayout {
         onActivated: body.colorTheme = currentValue
     }
 
-    // Auto follows the system color scheme via Qt.styleHints
-    // (Theme.qml subscribes to colorSchemeChanged). The explicit
-    // Always light / Always dark overrides are the escape hatch for
-    // setups where plasmashell does not propagate the scheme change
-    // live to running panel widgets — Vapor and other custom Plasma
-    // look-and-feel themes notably exhibit that behaviour.
+    // Why the explicit light/dark overrides exist next to "follow
+    // system": docs/logic-modules.md § ColorThemes.js.
     RowLayout {
         Kirigami.FormData.label: qsTr("Mode:")
         visible: body.colorTheme !== "system"
@@ -369,10 +347,9 @@ Kirigami.FormLayout {
                 });
             }
         }
-        // Drive the swatch via a Binding element, NOT an imperative
-        // `item.color = Qt.binding(...)`: the ColorPicker self-assigns
-        // `color = selectedColor` on accept, which clobbers an imperative
-        // binding. See core/CLAUDE.md § Component-side gotchas.
+        // Binding element, not an imperative `item.color = Qt.binding(…)`:
+        // the ColorPicker self-assigns on accept and would clobber it.
+        // See core/CLAUDE.md § Component-side gotchas.
         Binding {
             target: lightColorButton.item
             property: "color"
@@ -476,6 +453,25 @@ Kirigami.FormLayout {
         }
     }
 
+    FontSettings {
+        id: fontSettings
+        Kirigami.FormData.label: qsTr("Font:")
+        Kirigami.FormData.labelAlignment: Qt.AlignTop
+        Layout.fillWidth: true
+    }
+
+    Item {
+        Kirigami.FormData.isSection: true
+    }
+
+    BackgroundSettings {
+        id: backgroundSettings
+        Kirigami.FormData.label: qsTr("Background:")
+        Kirigami.FormData.labelAlignment: Qt.AlignTop
+        Layout.fillWidth: true
+        colorPickerComponent: body.colorPickerComponent
+    }
+
     // ── Test hooks ──────────────────────────────────────────────────
     readonly property alias _ringSizeSlider: ringSizeSlider
     readonly property alias _ringSpacingSlider: ringSpacingSlider
@@ -496,4 +492,5 @@ Kirigami.FormLayout {
     readonly property alias _textColorCustom: textColorCustom
     readonly property alias _lightTextColorButton: lightTextColorButton
     readonly property alias _darkTextColorButton: darkTextColorButton
+    readonly property alias _fontSettings: fontSettings
 }

@@ -159,9 +159,9 @@ GridLayout {
     readonly property int _ringSpacing: Math.round(_ringSize * _ringSpacingPercent / 100)
     rowSpacing: _ringSpacing
     columnSpacing: _ringSpacing
-    // The Plasma host (contents/ui/main.qml) mounts this Item as
-    // `fullRepresentation` with no Layout.preferredWidth/Height
-    // override, so the panel allocation is driven entirely by the
+    // The Plasma host (contents/ui/main.qml) forwards this layout's
+    // implicits from its `fullRepresentation` wrapper, with no Layout.
+    // preferred* override, so the panel allocation is driven entirely by the
     // GridLayout's auto-implicit dimensions — i.e. the sum of
     // delegate Layout.preferredWidth/Height plus row/column spacing.
     // The Ring delegates below set `Layout.preferredWidth: _ringSize`
@@ -357,13 +357,16 @@ GridLayout {
             ringColor: content._ringColor
             textColor: ColorThemes.resolveTextColor(content.configStore.textColorMode, content._isDark, content.theme.textColor, content.configStore.customTextColorLight, content.configStore.customTextColorDark)
             textOpacity: content.configStore.textOpacity
+            fontFamily: content.configStore.fontFamily
+            fontWeight: Math.min(900, Math.max(100, content.configStore.fontWeight))
+            fontScale: content.configStore.fontScalePercent / 100
             trackOpacity: content.configStore.trackOpacity
             arcOpacity: content.configStore.arcOpacity
 
-            // Update-available badge only on the first ring of the strip
-            // — one notification per widget, anchored where the user's
-            // eye lands first.
-            showUpdateBadge: index === 0 && content.updateChecker !== undefined && content.updateChecker.updateAvailable
+            // Update badge (available, or installed and awaiting a Plasma
+            // restart) only on the first ring of the strip — one
+            // notification per widget, where the user's eye lands first.
+            showUpdateBadge: index === 0 && content.updateChecker !== undefined && (content.updateChecker.updateAvailable || content.updateChecker.restartPending)
             onUpdateBadgeClicked: content.configureRequested()
 
             // CPU ring: hover reveals the top-processes tooltip (#69). Only

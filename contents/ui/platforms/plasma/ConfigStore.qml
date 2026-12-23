@@ -70,6 +70,12 @@ Item {
     readonly property int windowMarginY: 0
     readonly property string windowScreen: ""
     readonly property real textOpacity: Plasmoid.configuration.textOpacity
+    // Font group. Defensive defaults for the same reason as the background
+    // plate below: a brand-new schema key can read back undefined until
+    // KConfig materialises it.
+    readonly property string fontFamily: Plasmoid.configuration.fontFamily || ""
+    readonly property int fontWeight: Plasmoid.configuration.fontWeight ?? 300
+    readonly property int fontScalePercent: Plasmoid.configuration.fontScalePercent ?? 100
     readonly property real trackOpacity: Plasmoid.configuration.trackOpacity
     readonly property real arcOpacity: Plasmoid.configuration.arcOpacity
     readonly property string colorTheme: Plasmoid.configuration.colorTheme
@@ -80,6 +86,14 @@ Item {
     readonly property color customTextColorLight: Plasmoid.configuration.customTextColorLight
     readonly property color customTextColorDark: Plasmoid.configuration.customTextColorDark
     readonly property string tempUnit: Plasmoid.configuration.tempUnit
+    // Background plate (#170). Defensive defaults for the same reason as
+    // the update-check group below: a brand-new schema key can read back
+    // undefined until KConfig materialises it.
+    readonly property bool backgroundEnabled: Plasmoid.configuration.backgroundEnabled === true
+    readonly property color backgroundColor: Plasmoid.configuration.backgroundColor || "#000000"
+    readonly property real backgroundOpacity: Plasmoid.configuration.backgroundOpacity ?? 0.5
+    readonly property int backgroundSpread: Plasmoid.configuration.backgroundSpread ?? 0
+    readonly property int backgroundEdgeSoftness: Plasmoid.configuration.backgroundEdgeSoftness ?? 0
 
     // ── Update-check group ──────────────────────────────────────────
     // Reads stay readonly like the rest of this adapter. Writes

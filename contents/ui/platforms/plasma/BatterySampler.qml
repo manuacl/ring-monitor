@@ -8,26 +8,8 @@ import "../../core/BatteryAggregate.js" as BatteryAggregate
 // ksysguard's power/<id>/{chargePercentage,design} sensors and the
 // powermanagement DataEngine's overall battery State instead of sysfs.
 //
-// Discovery: ksysguard identifies each physical battery by its serial or
-// UDI tail, not a fixed index. There is no aggregate power/all/chargePercentage
-// leaf. So sensor ids are enumerated from a SensorTreeModel (the same
-// pattern MetricsBackend uses for CPU cores and GPU devices): a
-// power/*/chargePercentage walk collects the battery object prefixes,
-// then one Instantiator holds the percent and design Sensors per battery.
-//
-// System vs peripheral: ksystemstats' power plugin wraps EVERY Solid::Battery,
-// which includes wireless mice, keyboards and headsets — so a battery-less
-// desktop would otherwise average its mouse and keyboard into a BAT ring.
-// Peripherals report capacity/design/charge as 0, verified against the live
-// daemon, so `design > 0` separates them AND supplies the capacity weight.
-// The test is negative (a peripheral is recognised by its zeros), which makes
-// the degraded mode safe: a system battery that reported 0 would be skipped,
-// not mistaken for something it isn't. Classification waits for the design
-// sensor to go Ready, so a desktop never flashes a ring during warm-up.
-//
-// A host with no system battery produces zero records → aggregate() returns
-// { percent: 0, charging: false, available: false }, so the ring is dropped
-// from the strip rather than showing a dead 0% gauge.
+// Discovery walk, system-vs-peripheral filter and warm-up gating:
+// see docs/components.md § BatterySampler.qml.
 //
 // Public surface (mirrors the standalone adapter byte-for-byte):
 //   battery (readonly property var) — { percent: 0..100, charging: bool,

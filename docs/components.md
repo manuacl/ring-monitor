@@ -376,6 +376,7 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `splitValueOverride` | `""` | same as `valueOverride` for the split-right readout (the diskIo write half); empty → the `Math.round(splitRawValue) + splitUnit` path. |
 | `unitSmall` | `false` | render the unit suffix smaller (`<font size="1">`) and tight against the number — no leading space — so a long unit doesn't crowd it. Set only by the disk-I/O ring (its "MB/s"); other rings keep the full-size unit. Uses `<font size>` because Qt's StyledText ignores a CSS `font-size:` span (measured). |
 | `splitStacked` | `false` | in split mode, stack the two readouts diagonally (left/read up-and-left toward its half-arc, right/write down-and-right) instead of side-by-side on one line. Set by the disk-I/O split ring, whose "0.1MB/s" readouts are too wide to share a line; temperature split (short "45°C") stays flat. Offsets from [`RingGeometry.splitReadoutOffset`](logic-modules.md#ringgeometryjs). |
+| `charging` | `false` | battery charging cue: draws a [`ChargingGlyph`](#chargingglyphqml) bolt above the centre readout without moving it. Set by `MainContent` on the battery ring only. |
 | `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses slowly. Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` or `updateChecker.restartPending` is true. |
 
 ### Split mode
@@ -426,6 +427,19 @@ This differs from `nestedValues` (CPU cores): cores are *thin* rings
 nested inside a still-visible main ring; disk partitions are *full-stroke*
 rings that **are** the gauge. Both render through the shared
 [`ConcentricArc.qml`](#concentricarcqml) delegate.
+
+### `ChargingGlyph.qml`
+
+`contents/ui/core/ChargingGlyph.qml`: the monochrome vector bolt `Ring` shows
+while `charging` is true. A filled `Shape`, so it follows the theme colour and
+needs no emoji font. It anchors itself centred above `target`. Why the cue is
+a bolt: [`BatterySampler.qml`](#batterysamplerqml-one-per-platform), "Charging
+cue".
+
+| Property | Default | Description |
+|---|---|---|
+| `target` | `null` | the text item to sit above; also drives the glyph's size (0.55 × its `font.pixelSize`) and opacity |
+| `color` | `target.color` | fill and stroke colour; `"#eeeeee"` without a `target` |
 
 ### `ConcentricArc.qml`
 

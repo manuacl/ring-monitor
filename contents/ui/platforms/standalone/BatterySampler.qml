@@ -7,17 +7,8 @@ import "../../core/BatteryAggregate.js" as BatAgg
 // the injected ProcReader instead of ksysguard. Folds every battery into one
 // ring value through the shared core/BatteryAggregate.
 //
-// Discovery is cached. The battery DIR set and each battery's capacity weight
-// (energy_full / charge_full — design capacity, drifts on a wear timescale of
-// months) are resolved once and reused, so a 2 Hz sample() reads only the live
-// capacity + status files, not the whole power_supply tree. A battery-less
-// desktop re-lists for a bounded warm-up window then stops, mirroring the
-// CpuTemp / GpuSampler retry-then-settle discipline — no perpetual sysfs walk.
-//
-// `available` is a SCALAR written only when availability flips, so the backend's
-// availableMetrics binding doesn't get a fresh `battery` object every poll and
-// rebuild the whole ring strip at 2 Hz (the fixed-review-bug the sibling sensor
-// inputs already avoid by reading NOTIFY-carrying scalars).
+// Cached discovery and the change-gated `available` scalar:
+// see docs/components.md § BatterySampler.qml.
 //
 // Public surface (mirrors the Plasma adapter):
 //   battery (readonly var)  — { percent: 0..100, charging, available }

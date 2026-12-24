@@ -92,7 +92,7 @@ function aggregate(records) {
     }
 
     var raw = _weightedPercent(valid);
-    var clamped = raw < 0 ? 0 : (raw > 100 ? 100 : raw);
+    var clamped = Math.max(0, Math.min(100, raw));
 
     return { percent: clamped, charging: anyCharging, available: true };
 }

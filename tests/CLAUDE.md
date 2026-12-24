@@ -129,8 +129,11 @@ value is rejected almost always names that value ("SCENARIO: `None`
 left the menu fullscreen…"), so a bare-symbol regex matches the prose
 and fails spuriously even though no forbidden call exists. Hit twice in
 PR C2 (the `KeyboardInteractivityNone` and `useLayerShell` guards both
-matched their own explanatory comments). Anchor on the call shape or a
-fully-qualified `Class::method(`.
+matched their own explanatory comments) and again on #94, where a bare
+`/chargeRate|rateValue/` matched the comment explaining why Plasma
+stopped using ksysguard's chargeRate; target the sensor wiring instead
+(`sensorId: modelData + "/chargeRate"`, `node.rateValue`, `rateSensor`).
+Anchor on the call shape or a fully-qualified `Class::method(`.
 
 ## Where the runner / CI bits live
 

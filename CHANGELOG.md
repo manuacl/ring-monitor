@@ -12,6 +12,8 @@ user-facing only.
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-24
+
 ### Added
 
 - New **Battery** ring showing charge level 0–100 % (#94). Add it like any other metric in the settings. On laptops with two batteries the ring shows a single capacity-weighted total; on a desktop with no battery the ring simply doesn't appear. Works on both the Plasma widget and the standalone app.

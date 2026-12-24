@@ -1,19 +1,19 @@
 import QtQuick
 import org.kde.ksysguard.sensors as Sensors
+import org.kde.plasma.plasma5support as P5Support
 import "../../core/BatteryAggregate.js" as BatteryAggregate
 
 // Plasma source for the battery ring — counterpart of the standalone
 // BatteryStatus adapter, satisfying the same `battery` surface from
-// ksysguard's power/<id>/chargePercentage and power/<id>/chargeRate
-// sensors instead of /sys/class/power_supply.
+// ksysguard's power/<id>/{chargePercentage,design} sensors and the
+// powermanagement DataEngine's overall battery State instead of sysfs.
 //
 // Discovery: ksysguard identifies each physical battery by its serial or
 // UDI tail, not a fixed index. There is no aggregate power/all/chargePercentage
 // leaf. So sensor ids are enumerated from a SensorTreeModel (the same
 // pattern MetricsBackend uses for CPU cores and GPU devices): a
 // power/*/chargePercentage walk collects the battery object prefixes,
-// then two Instantiators spawn one Sensor per battery for the percent and
-// rate leaves.
+// then one Instantiator holds the percent and design Sensors per battery.
 //
 // System vs peripheral: ksystemstats' power plugin wraps EVERY Solid::Battery,
 // which includes wireless mice, keyboards and headsets — so a battery-less
@@ -38,6 +38,25 @@ Item {
 
     readonly property var _chargePercentageId: /^power\/[A-Za-z0-9_.:-]+\/chargePercentage$/
 
+    // Overall system-battery state from the powermanagement DataEngine.
+    // `Battery`/`State` already ORs `isPowerSupply()` batteries and ignores
+    // peripherals, matching this sampler's system-battery set. ksysguard's
+    // signed chargeRate is not portable: Solid::Battery::energyRate() can be
+    // positive both charging and discharging, and ksystemstats reports it
+    // negative while charging on some laptops.
+    property string _powerState: ""
+    readonly property bool _powerCharging: _powerState === "Charging" || _powerState === "FullyCharged"
+
+    P5Support.DataSource {
+        id: powerSource
+        engine: "powermanagement"
+        connectedSources: ["Battery"]
+        onNewData: function (source, data) {
+            if (source === "Battery")
+                sampler._powerState = data && data.State ? String(data.State) : "";
+        }
+    }
+
     // Discovered battery object prefixes, e.g. ["power/BAT0", "power/BAT1"].
     property var _batteryIds: []
 
@@ -51,6 +70,7 @@ Item {
     // Aggregate { percent, charging, available } from all Ready batteries.
     readonly property var battery: {
         sampler._tick;
+        sampler._powerCharging;
         var records = [];
         for (var i = 0; i < batteryInst.count; i++) {
             var node = batteryInst.objectAt(i);
@@ -72,14 +92,9 @@ Item {
                 // Every weight here comes from the same sensor, so the unit
                 // family trivially agrees (see core/BatteryAggregate.js).
                 "weightUnit": "energy",
-                // ksysguard chargeRate is signed: + charging, − discharging, 0
-                // while full-on-AC (or briefly idle). It exposes no charge-state
-                // enum and no AC-online sensor (ksystemstats power.cpp only wraps
-                // Solid::Battery). So treat "not actively discharging" (rate ≥ 0)
-                // as charging — a full battery on AC reads bright, matching the
-                // standalone adapter's status="Full" → charging. Unavoidable edge:
-                // a battery idle-at-rest off AC (rate exactly 0) also reads bright.
-                "charging": (node.rateStatus === Sensors.Sensor.Ready && typeof node.rateValue === "number" && node.rateValue >= 0)
+                // Charging or full plugged-in matches standalone's
+                // status="Charging"/"Full" → charging.
+                "charging": sampler._powerCharging
             });
         }
         return BatteryAggregate.aggregate(records);
@@ -112,25 +127,30 @@ Item {
         id: batteryTree
     }
 
+    Timer {
+        id: refreshTimer
+        interval: 0
+        onTriggered: sampler._refresh()
+    }
+
     Component.onCompleted: _refresh()
     Connections {
         target: batteryTree
         function onRowsInserted() {
-            sampler._refresh();
+            refreshTimer.restart();
         }
         function onRowsRemoved() {
-            sampler._refresh();
+            refreshTimer.restart();
         }
         function onModelReset() {
-            sampler._refresh();
+            refreshTimer.restart();
         }
     }
 
-    // One delegate per discovered battery holding BOTH its chargePercentage and
-    // chargeRate sensors (rate is signed: ≥0 = not discharging). A single
-    // Instantiator keeps the percent/rate pair index-coherent — two parallel
-    // Instantiators zipped by index could momentarily differ in count during a
-    // model change, dropping a valid-percent battery for one frame.
+    // One delegate per discovered battery holding its chargePercentage and
+    // design sensors (the single Instantiator keeps them index-coherent; two
+    // parallel Instantiators could differ in count mid model change and drop a
+    // valid-percent battery for a frame).
     Instantiator {
         id: batteryInst
         model: sampler._batteryIds
@@ -138,19 +158,11 @@ Item {
             required property string modelData
             property alias pctValue: pctSensor.value
             property alias pctStatus: pctSensor.status
-            property alias rateValue: rateSensor.value
-            property alias rateStatus: rateSensor.status
             property alias designValue: designSensor.value
             property alias designStatus: designSensor.status
             Sensors.Sensor {
                 id: pctSensor
-                sensorId: parent.modelData + "/chargePercentage"
-                onValueChanged: sampler._tick++
-                onStatusChanged: sampler._tick++
-            }
-            Sensors.Sensor {
-                id: rateSensor
-                sensorId: parent.modelData + "/chargeRate"
+                sensorId: modelData + "/chargePercentage"
                 onValueChanged: sampler._tick++
                 onStatusChanged: sampler._tick++
             }
@@ -158,7 +170,7 @@ Item {
             // multi-battery weight in one reading.
             Sensors.Sensor {
                 id: designSensor
-                sensorId: parent.modelData + "/design"
+                sensorId: modelData + "/design"
                 onValueChanged: sampler._tick++
                 onStatusChanged: sampler._tick++
             }

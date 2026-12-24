@@ -10,7 +10,7 @@ import assert from "node:assert";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PLASMA = join(__dirname, "..", "contents", "ui", "platforms", "plasma");
 
-const WALKERS = ["MetricsBackend.qml", "DiskPartitions.qml", "TempSensorDiscovery.qml"];
+const WALKERS = ["MetricsBackend.qml", "DiskPartitions.qml", "TempSensorDiscovery.qml", "BatterySampler.qml"];
 
 for (const file of WALKERS) {
     const SOURCE = readFileSync(join(PLASMA, file), "utf8");
@@ -20,7 +20,7 @@ for (const file of WALKERS) {
         // event-loop turn. Walking the whole tree in each handler was O(n²)
         // and froze the Metrics config page ~1.6 s. Every structural handler
         // must only restart a zero-interval Timer.
-        const conn = /Connections\s*{\s*target:\s*(?:sensorTree|tree)\b([\s\S]*?)\n    }/.exec(SOURCE);
+        const conn = /Connections\s*{\s*target:\s*(?:sensorTree|batteryTree|tree)\b([\s\S]*?)\n    }/.exec(SOURCE);
         assert.ok(conn, "must connect to its SensorTreeModel");
         const handlers = [...conn[1].matchAll(/function\s+(on\w+)\s*\(\)\s*{([^}]*)}/g)];
         assert.ok(handlers.length >= 3, "must handle rowsInserted/rowsRemoved/modelReset");

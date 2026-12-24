@@ -336,6 +336,7 @@ GridLayout {
             // diskIo split readouts are too wide for one line → stack them
             // diagonally (read up-left, write down-right). Temp split stays flat.
             splitStacked: ringDelegate._diskIoSplit
+            charging: _isBattery && _battery !== null && _battery.charging === true
             // Shared color for every ring; disk partitions with a custom
             // color override it per-ring via equalColors above.
             ringColor: content._ringColor

@@ -143,29 +143,34 @@ Peripherals are never folded: each is its own arc.
 
 ### 3.3 Charge state
 
-**Plasma reads the `org.kde.plasma.powermanagement` DataEngine through
-plasma5support**, for its real state enum (`Charging` / `Discharging` /
-`NoCharge`) and its AC Adapter source.
+**Plasma reads the `powermanagement` DataEngine through plasma5support**
+(`P5Support.DataSource { engine: "powermanagement"; connectedSources: ["Battery"] }`),
+for its real aggregate state enum (`Charging` / `FullyCharged` /
+`Discharging` / `NoCharge` / `Unknown`).
 
 This replaces the branch's `chargeRate >= 0` heuristic, which is not
 sound: `Solid::Battery::chargeRate()` derives from UPower's
 `EnergyRate`, which upower normalises with `fabs()`, and ksystemstats
-does not export `State`. On the dev box every `power/*/chargeRate` reads
-`0`, which the heuristic reports as "charging". It also removes the
-residual edge the branch documents (a battery idle at rest off AC
-reading as charging), so the SCENARIO guard pinning that behaviour goes
-away with it.
+does not export a reliable sign. On the dev box `power/BAT1/chargeRate`
+read `-23.5098 W` while charging at `+23.5 W` in UPower, and later
+`+23.5098 W` on the same AC session, so the heuristic was unreliable.
+It also removes the residual edge the branch documents (a battery idle
+at rest off AC reading as charging), so the SCENARIO guard pinning that
+behaviour goes away with it.
 
 Standalone keeps `status` from sysfs (`Charging` / `Discharging` /
 `Full`).
 
 UPower's per-device `State` enum is populated on this box (`State=2`,
 discharging, on both peripherals), so the state genuinely exists upstream
-— it is only ksysguard that drops it. **The engine's source and key names
-are not yet verified**: the `qml` runtime in the dev sandbox produces no
-output even for a trivial file, so the probe was inconclusive. Confirm
-them against plasma-workspace's `powermanagementengine.cpp` (or a live
-widget run) before writing the adapter — do not code them from memory.
+— it is only ksysguard that drops it. Verified against plasma-workspace's
+`powermanagementengine.cpp` and a live `plasma5support` probe:
+`Battery.State` is an OR across `isPowerSupply()` batteries
+(`FullyCharged` if all full, else `Charging` if any charging, `NoCharge`
+if any no-charge, else `Discharging`; `Unknown` without system
+batteries), skipping peripherals. The sampler maps `Charging` /
+`FullyCharged` → charging, matching standalone's sysfs `Charging` /
+`Full`.
 
 **Peripherals never carry a charge state.** Their reported status is not
 trustworthy: both hidpp devices on the dev box sit at
@@ -173,20 +178,24 @@ trustworthy: both hidpp devices on the dev box sit at
 
 ### 3.4 Charge glyph
 
-A lightning glyph rides **next to the centre number**, inside the centre
-readout block, on the system battery only:
+A monochrome vector lightning bolt (`core/ChargingGlyph.qml`, a filled
+`Shape` tinted from `valueText`, not an emoji glyph) sits **above the
+centre number**, on the system battery only:
 
 ```
       ╱────────╲
     ╱            ╲
-   │    78%⚡     │
+   │      ⚡      │
+   │     78%     │
     ╲            ╱
       ╲        ╱
          ───
 ```
 
 Two states: charging, and a distinct mark for **full on AC**. Nothing is
-drawn while discharging — absence is the discharging signal.
+drawn while discharging — absence is the discharging signal. The glyph
+occupies free space above the fixed centre readout: plugging/unplugging
+toggles it without moving the percentage by even a pixel.
 
 Constraints this placement inherits:
 
@@ -387,9 +396,10 @@ Suggested internal order, each step green before the next:
 
 ## 9. Open questions
 
-- Glyph rendering technique: styled text inside `_composeReadout`, or an
-  icon anchored to `valueText`? The centre readout is `Text.StyledText`,
-  which constrains the options.
+- Glyph rendering technique: resolved — a standalone vector `Shape`
+  (`ChargingGlyph.qml`) anchored above `valueText`; styled-text glyphs were
+  rejected because the emoji renders via the system colour font and looked
+  out of place.
 - `Ring.qml` currently always renders the centre readout in `equalValues`
   mode (it shows `rawValue`). The empty-centre desktop layout needs a way
   to suppress it — a `showReadout` bool is the smallest addition, but

@@ -1520,11 +1520,12 @@ to mirror the Plasma shape and keep the at-cap standalone backend lean.
 tail (`power/<udi>/chargePercentage`), not a fixed `BAT0`/`BAT1` index, and
 there is **no** `power/all/chargePercentage` aggregate. So the sampler
 enumerates `power/*/chargePercentage` leaves from the tree (re-walked on
-`rowsInserted` / `rowsRemoved` / `modelReset`), then spawns **one
-`Instantiator`** whose per-battery delegate holds both the percent and the
-charge-rate `Sensor`. (One Instantiator, not two zipped by index: two
-parallel ones can differ in `count` mid model-change and drop a
-valid-percent battery for a frame.)
+`rowsInserted` / `rowsRemoved` / `modelReset`, coalesced through a zero-interval
+`Timer`), then spawns **one `Instantiator`** whose per-battery delegate holds the
+percent and `design` `Sensor`s (using the delegate's required `modelData`, not
+a `parent.modelData` lookup). (One Instantiator, not two zipped by index: two
+parallel ones can differ in `count` mid model-change and drop a valid-percent
+battery for a frame.)
 
 **Plasma — system vs peripheral**: ksystemstats' power plugin wraps *every*
 `Solid::Battery`, which includes wireless mice, keyboards and headsets — so
@@ -1561,28 +1562,42 @@ get a fresh object every poll and rebuild the ring strip at 2 Hz.
 | `available` (readonly bool, standalone) | Change-gated mirror of `battery.available` for the `availableMetrics` map (see above). |
 | `sample()` (standalone) | Per-tick work; the backend's 500 ms Timer calls it (same pattern as `GpuSampler`). |
 
-**Charging cue — computed, not yet rendered.** Both adapters resolve
-`charging` to the same thing (a plugged-in battery, charging **or** full, is
-charging), but no ring currently draws it: the opacity dim was removed
-because `0.55` is exactly `Ring.qml`'s `arcOpacityFactor` for subordinate
-nested arcs, so a discharging battery read as a sub-ring. A charge glyph
-beside the centre readout replaces it — see
-[`battery-ring/spec.md`](battery-ring/spec.md) § 3.4.
+**Charging cue.** Both adapters resolve `charging` to the same thing (a
+plugged-in battery, charging **or** full, is charging). `MainContent` passes
+it to `Ring.charging`, which draws a monochrome vector bolt (`core/ChargingGlyph.qml`)
+centred **above** the centre readout when charging and draws nothing while
+discharging; the percentage itself stays vertically fixed across both states
+(no layout shift) — see [`battery-ring/spec.md`](battery-ring/spec.md) § 3.4. The earlier opacity dim
+was removed: `0.55` is exactly `Ring.qml`'s `arcOpacityFactor` for
+subordinate nested arcs, so a discharging battery read as a sub-ring.
 
 The two hosts derive `charging` from different data because ksysguard
-exposes **no** charge-state enum and **no** AC-online sensor (ksystemstats
-`power.cpp` only wraps `Solid::Battery`): Plasma reads `chargeRate` and
-treats `rate >= 0` as charging, matching standalone's `status="Full"` →
-charging. That heuristic is itself scheduled for replacement by the
-`org.kde.plasma.powermanagement` DataEngine — `Solid::Battery::chargeRate()`
-comes from UPower's `fabs()`-normalised `EnergyRate`, so the sign it assumes
-may not exist (spec § 3.3).
+exposes **no** charge-state enum and its `chargeRate` sign is unreliable:
+ksystemstats reported `-23.5098 W` on a laptop that was charging at
+`+23.5 W` in UPower. Plasma therefore subscribes to the `powermanagement`
+DataEngine through `plasma5support` and maps its aggregate `Battery.State`
+(`Charging` or `FullyCharged` → charging); the engine already ORs
+`isPowerSupply()` system batteries and skips peripherals. Standalone reads
+sysfs `status` (`Charging` / `Full` → charging).
 
 Text-guarded by `tests/metrics-backend.test.mjs` (Plasma: the single-Instantiator
-+ `SensorTreeModel`-walk + tick-counter + `aggregate()` wiring + the `rate >= 0`
-charging SCENARIO) and `tests/standalone-metrics-backend.test.mjs` (standalone:
-delegation to the child, the change-gated `available`, cached discovery, sysfs
-reads); the pure fold is covered in Node by `tests/battery-aggregate.test.mjs`.
++ `SensorTreeModel`-walk + tick-counter + `aggregate()` wiring + the
+`powermanagement` State charging SCENARIO) and
+`tests/standalone-metrics-backend.test.mjs` (standalone: delegation to the
+child, the change-gated `available`, cached discovery, sysfs reads); the pure
+fold is covered in Node by `tests/battery-aggregate.test.mjs`.
+
+### `CpuTempPath.qml`
+
+`contents/ui/platforms/standalone/CpuTempPath.qml` resolves the CPU
+temperature sysfs file for the standalone backend: it walks
+`/sys/class/hwmon` and falls back to `/sys/class/thermal` through the
+injected `ProcReader`, delegating the "which entry is the CPU" decisions
+to `CpuTempDiscovery.js`. Extracted from `MetricsBackend.qml` to stay
+under the 500-line cap; stateless, since the caller owns the resolved path
+and the bounded warm-up retry.
+
+TODO: flesh out `tests/qml/tst_CpuTempPath.qml` beyond the smoke stub.
 
 ## Update-notification flow
 

@@ -7,18 +7,16 @@ Item {
 
     property string label: ""
     property real value: 0
-    // Optional decoupling: when isFinite(rawValue), the centre text
-    // shows Math.round(rawValue) + unit instead of value + unit. The
-    // sweep still uses `value` (treated as 0-100 percent). Useful for
-    // temperature rings where value=tempToPercent(rawC) drives the
-    // sweep but rawC (or its °F conversion) is what the user reads.
+    // Optional decoupling: isFinite(rawValue) drives the centre text instead
+    // of value (temp rings map °C to the sweep while showing raw °C).
     property real rawValue: NaN
     // Theme tokens — injected by the parent via the platforms/plasma/Theme adapter.
     // Sensible defaults so the component renders standalone (tests, previews).
     property color ringColor: "#3daee9"
     property color textColor: "#eeeeee"
     property string unit: "%"
-
+    // Battery charging cue: a vector bolt stacked above the centre readout.
+    property bool charging: false
     // Text styling: docs/components.md § Ring → Font. "" family = system font.
     property string fontFamily: ""
     property int fontWeight: Font.Light
@@ -33,7 +31,6 @@ Item {
     // Optional: array of 0-100 values rendered as concentric inner rings
     // (e.g. per-core CPU usage inside the total CPU ring)
     property var nestedValues: []
-
     // Optional: array of 0-100 values rendered as equal-thickness concentric
     // rings that REPLACE the single main arc (disk multi-partition mode — one
     // full-stroke ring per selected filesystem). When non-empty the normal and
@@ -41,7 +38,6 @@ Item {
     // partition average) instead of any single ring's value. Distinct from
     // nestedValues, which keeps the main ring and nests thin rings inside it.
     property var equalValues: []
-
     // Optional: per-index colors for the equalValues rings (disk
     // multi-partition mode). Aligned to equalValues; entry i colors ring i.
     // A missing/empty entry falls back to `ringColor` — so the default
@@ -63,7 +59,6 @@ Item {
     property real splitValue: 0
     property real splitRawValue: 0
     property string splitUnit: "°"
-
     // Optional preformatted centre-text overrides. When non-empty, the centre
     // readout shows the string verbatim instead of `Math.round(rawValue)+unit`
     // (resp. the split-right `splitRawValue`). For the disk-I/O ring, whose
@@ -78,7 +73,6 @@ Item {
     // the disk-I/O ring's "MB/s", the widest unit. Other rings keep the unit
     // at full size. Implemented via StyledText in _composeReadout below.
     property bool unitSmall: false
-
     // splitStacked: the disk-I/O split readouts ("0.1MB/s") are too wide to sit
     // side by side, so they STACK diagonally — read up-left toward its half-arc,
     // write down-right. Temperature split (short "45°C") stays flat side-by-side.
@@ -393,6 +387,11 @@ Item {
             font.weight: root.fontWeight
         }
 
+        ChargingGlyph {
+            id: chargingGlyph
+            visible: root.charging
+            target: valueText
+        }
         Text {
             id: splitValueText
             visible: root.splitMode && !root._equalMode
@@ -480,6 +479,8 @@ Item {
     // ── Test hooks (read what's actually rendered) ───────────────────────
     readonly property alias _labelText: labelText.text
     readonly property alias _valueText: valueText.text
+    readonly property real _valueCenterY: valueText.mapToItem(root, 0, valueText.height / 2).y
+    readonly property bool _chargingGlyphAboveValue: chargingGlyph.visible && chargingGlyph.mapToItem(root, 0, chargingGlyph.height).y <= valueText.mapToItem(root, 0, 0).y + 0.5
     readonly property alias _splitValueText: splitValueText.text
     readonly property font _valueFont: valueText.font
     readonly property font _labelFont: labelText.font

@@ -413,13 +413,13 @@ test("BatterySampler discovers batteries by walking the SensorTreeModel for char
 });
 
 test("BatterySampler uses ONE Instantiator whose delegate holds both per-battery sensors", () => {
-    // A single Instantiator keeps the percent/rate pair index-coherent: two
+    // A single Instantiator keeps the percent/design pair index-coherent: two
     // parallel Instantiators zipped by index could differ in count mid model
     // change and drop a valid-percent battery for one frame.
     assert.match(BATTERY_SOURCE, /Instantiator\s*{[\s\S]*?id:\s*batteryInst/, "must declare a single Instantiator { id: batteryInst }");
     assert.doesNotMatch(BATTERY_SOURCE, /id:\s*percentInst|id:\s*rateInst/, "must not zip two parallel Instantiators by index");
-    assert.match(BATTERY_SOURCE, /sensorId:\s*parent\.modelData\s*\+\s*["']\/chargePercentage["']/, "delegate must build a chargePercentage sensorId from parent.modelData");
-    assert.match(BATTERY_SOURCE, /sensorId:\s*parent\.modelData\s*\+\s*["']\/chargeRate["']/, "delegate must build a chargeRate sensorId from parent.modelData");
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/chargePercentage["']/, "delegate must build a chargePercentage sensorId from modelData");
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/design["']/, "delegate must build a design sensorId from modelData");
 });
 
 test("BatterySampler uses _tick to drive reactive battery re-evaluation", () => {
@@ -433,6 +433,7 @@ test("BatterySampler battery property reads _tick as its first reactive dependen
     // Reading _tick first makes every field a tracked dependency so the binding
     // re-evaluates whenever any sensor value changes (standard tick-counter pattern).
     assert.match(BATTERY_SOURCE, /readonly\s+property\s+var\s+battery\s*:\s*\{[\s\S]{0,50}sampler\._tick/, "battery property must read _tick as its first reactive dependency");
+    assert.match(BATTERY_SOURCE, /readonly\s+property\s+var\s+battery\s*:\s*\{[\s\S]{0,100}sampler\._powerCharging/, "battery property must read the DataEngine charging state so state-only changes re-evaluate it");
 });
 
 test("BatterySampler imports BatteryAggregate and calls aggregate()", () => {
@@ -440,14 +441,20 @@ test("BatterySampler imports BatteryAggregate and calls aggregate()", () => {
     assert.match(BATTERY_SOURCE, /BatteryAggregate\.aggregate\s*\(/, "battery binding must call BatteryAggregate.aggregate(records)");
 });
 
-test("BatterySampler treats a non-discharging battery (rate >= 0) as charging", () => {
-    // SCENARIO: a laptop plugged in at 100% reports chargeRate == 0 (full, no
-    // current). ksysguard exposes no charge-state enum and no AC-online sensor,
-    // so charging is inferred from the signed rate. A `> 0` test would dim a
-    // full-plugged battery, diverging from the standalone adapter (status="Full"
-    // → charging). The threshold must be `>= 0` (not actively discharging).
-    assert.match(BATTERY_SOURCE, /rateValue\s*>=\s*0/, "charging must be inferred from rateValue >= 0");
-    assert.doesNotMatch(BATTERY_SOURCE, /rateValue\s*>\s*0/, "must not use rateValue > 0 (dims a full-plugged battery)");
+test("BatterySampler reads charging from the powermanagement DataEngine State", () => {
+    // SCENARIO: on a laptop charging over AC, ksysguard's chargeRate read
+    // -23.5 W (ksystemstats/Solid sign is not portable), so the old rate >= 0
+    // heuristic never lit the charging cue. The powermanagement DataEngine's
+    // `Battery.State` already ORs system batteries (isPowerSupply) and maps
+    // Solid Charging/FullyCharged, matching standalone's status="Full" →
+    // charging. Scroll the whole file: the DataSource appears after the
+    // battery property.
+    assert.match(BATTERY_SOURCE, /import\s+org\.kde\.plasma\.plasma5support\s+as\s+P5Support/, "must import plasma5support as P5Support");
+    assert.match(BATTERY_SOURCE, /P5Support\.DataSource\s*{[\s\S]*?engine:\s*["']powermanagement["']/, "must use the powermanagement DataEngine");
+    assert.match(BATTERY_SOURCE, /connectedSources:\s*\[\s*["']Battery["']\s*\]/, "must subscribe to the aggregate Battery source");
+    assert.match(BATTERY_SOURCE, /_powerState\s*===\s*["']Charging["']\s*\|\|\s*_powerState\s*===\s*["']FullyCharged["']/, "Charging and FullyCharged must map to charging (full plugged-in reads bright)");
+    assert.match(BATTERY_SOURCE, /"charging":\s*sampler\._powerCharging/, "records must carry the DataEngine charging state");
+    assert.doesNotMatch(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/chargeRate["']|node\.rateValue|rateSensor/, "must not infer charging from ksysguard chargeRate");
 });
 
 test("SCENARIO: BatterySampler counts only system batteries, not peripherals", () => {
@@ -456,7 +463,7 @@ test("SCENARIO: BatterySampler counts only system batteries, not peripherals", (
     // Solid::Battery. Probed on the live daemon: peripherals report
     // capacity/design/charge as 0 while a system battery does not, so a
     // positive `design` is the discriminant.
-    assert.match(BATTERY_SOURCE, /sensorId:\s*parent\.modelData\s*\+\s*["']\/design["']/, "delegate must subscribe to the per-battery design sensor");
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/design["']/, "delegate must subscribe to the per-battery design sensor");
     assert.match(BATTERY_SOURCE, /design\s*<=\s*0[\s\S]{0,20}continue/, "a non-positive design reading must skip the record (peripheral)");
     assert.match(BATTERY_SOURCE, /designStatus\s*!==\s*Sensors\.Sensor\.Ready[\s\S]{0,20}continue/, "classification must wait for the design sensor to go Ready, so a desktop never flashes a ring during warm-up");
 });

@@ -146,6 +146,7 @@ qt_add_qml_module(ring-monitor-standalone
         contents/ui/platforms/standalone/CpuTempPath.qml
         contents/ui/platforms/standalone/HwmonTempDiscovery.js
         contents/ui/core/Ring.qml
+        contents/ui/core/ChargingGlyph.qml
         contents/ui/core/ConcentricArc.qml
         contents/ui/core/MainContent.qml
         contents/ui/core/DraggableList.qml

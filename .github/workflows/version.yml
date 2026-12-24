@@ -50,8 +50,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          PR=$(gh pr list --state merged --base main --limit 5 --json number,mergeCommit \
-            --jq ".[] | select(.mergeCommit.oid == \"$COMMIT_SHA\") | .number")
+          # Look up from the commit: `gh pr list` sorts by creation date, so a
+          # long-lived PR fell outside its --limit and its bump was skipped (#158).
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT_SHA/pulls" \
+            --jq '.[] | select(.merge_commit_sha == env.COMMIT_SHA) | .number')
           echo "number=$PR" >> $GITHUB_OUTPUT
 
       - name: Resolve bump type from PR label

@@ -30,6 +30,8 @@ user-facing only.
 ### Other
 
 - The GitHub Release body ends with a link to the KDE Store page (not on standalone-only `-s` releases), for the manual `.plasmoid` upload.
+- ci(stats): remove the daily `traffic-stats.yml` workflow; the `stats` branch stays as a frozen archive and the `repo-stats` skill says so.
+- ci(version): find the merged PR from the merge commit instead of the 5 most recently created PRs, so a long-lived PR no longer loses its `bump:*` label.
 
 ## [0.19.0] — 2026-10-30
 

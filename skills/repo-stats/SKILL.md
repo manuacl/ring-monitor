@@ -1,6 +1,6 @@
 ---
 name: repo-stats
-description: Report GitHub traffic for manuacl/ring-monitor — page views, clones, referrers, top paths, and release download counts — plus the long-term archived history (beyond GitHub's 14-day window) from the `stats` branch. Crucially, it separates human interest from bot/CI noise. Use when the user asks "les stats du repo", "combien de visites/clones/téléchargements", "repo traffic", "who's looking at the repo".
+description: Report GitHub traffic for manuacl/ring-monitor — page views, clones, referrers, top paths, and release download counts — plus the frozen daily archive (2026-05-17 to 2026-11-27) on the `stats` branch. Crucially, it separates human interest from bot/CI noise. Use when the user asks "les stats du repo", "combien de visites/clones/téléchargements", "repo traffic", "who's looking at the repo".
 user-invocable: true
 ---
 
@@ -51,10 +51,11 @@ CI traffic, **not** adoption. The honest signals of human interest are:
 
 Never present total clones as "people who cloned the repo".
 
-## Long-term history (beyond 14 days)
+## Archived history (2026-05-17 to 2026-11-27)
 
-GitHub purges traffic after 14 days. The `traffic-stats.yml` workflow archives a
-daily snapshot to the **`stats` orphan branch** as two CSVs. Read them without
+GitHub purges traffic after 14 days. A daily workflow, since removed, archived
+it to the **`stats` orphan branch** as two CSVs. The archive is frozen: nothing
+is recorded between 2026-11-27 and the live 14-day window. Read it without
 switching the working tree:
 
 ```bash
@@ -68,8 +69,7 @@ gh api repos/$REPO/contents/downloads.csv?ref=stats --jq '.content' | base64 -d
 - `downloads.csv` — `date,downloads_total` (cumulative release downloads snapshot;
   diff two dates to get downloads gained over a period).
 
-If a fetch 404s, the workflow hasn't run yet or the branch doesn't exist — report
-the live 14-day window only and note the archive is empty.
+If a fetch 404s, the branch was deleted: report the live 14-day window only.
 
 ## KDE Store downloads — the dominant channel (don't skip)
 
@@ -118,7 +118,7 @@ host 301-redirects to it; follow the redirect or hit opendesktop directly).
 
 Lead with the **KDE Store download total** (the real install signal) and the
 GitHub **human** signals (view uniques, release downloads, referrers), then give
-clones with the bot caveat, then offer the long-term trend if the archive exists.
+clones with the bot caveat, then offer the archived trend if it is relevant.
 Keep it tight — a small table per section, not a data dump. Match the user's
 conversation language (the repo files are English-only, but the chat reply is not
 a committed file, so French is fine if the user writes in French).

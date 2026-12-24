@@ -159,25 +159,9 @@ GridLayout {
     readonly property int _ringSpacing: Math.round(_ringSize * _ringSpacingPercent / 100)
     rowSpacing: _ringSpacing
     columnSpacing: _ringSpacing
-    // The Plasma host (contents/ui/main.qml) forwards this layout's
-    // implicits from its `fullRepresentation` wrapper, with no Layout.
-    // preferred* override, so the panel allocation is driven entirely by the
-    // GridLayout's auto-implicit dimensions — i.e. the sum of
-    // delegate Layout.preferredWidth/Height plus row/column spacing.
-    // The Ring delegates below set `Layout.preferredWidth: _ringSize`
-    // (and likewise for height), which naturally yields:
-    //   horizontal: implicitWidth  = N*_ringSize + (N-1)*_ringSpacing
-    //               implicitHeight = _ringSize
-    //   vertical:   implicitWidth  = _ringSize
-    //               implicitHeight = N*_ringSize + (N-1)*_ringSpacing
-    // Do not try to override `implicitWidth/Height` on the GridLayout
-    // directly — QQuickLayout silently overwrites those bindings from
-    // its own children pass. The PR #35 review caught the symptom
-    // (horizontal strip collapsing to a single-ring slot) and the
-    // initial fix attempt of binding the formula on the layout was
-    // ignored by Qt; the supported escape hatch is the per-delegate
-    // preferred* properties. See tst_MainContent.qml for the
-    // regression coverage.
+    // Never bind implicitWidth/Height here: QQuickLayout overwrites them from
+    // the delegates' Layout.preferred*, which alone size the Plasma panel slot.
+    // See docs/components.md § MainContent.qml — implicit dimensions.
 
     Repeater {
         id: ringRepeater
@@ -208,6 +192,8 @@ GridLayout {
             readonly property bool _isDiskIo: Catalog.isRateMetric(modelData)
             readonly property bool _diskIoSplit: _isDiskIo && content.configStore.splitDiskIo
             readonly property var _io: _isDiskIo ? (content.metrics.diskIo || null) : null
+            readonly property bool _isBattery: Catalog.isBatteryMetric(modelData)
+            readonly property var _battery: _isBattery ? (content.metrics.battery || null) : null
             // Disk multi-partition: one equal-thickness ring per selected
             // filesystem, centre = their average. Empty when not the disk
             // ring or when nothing resolved (→ aggregate single ring via the
@@ -350,6 +336,7 @@ GridLayout {
             // diskIo split readouts are too wide for one line → stack them
             // diagonally (read up-left, write down-right). Temp split stays flat.
             splitStacked: ringDelegate._diskIoSplit
+            charging: _isBattery && _battery !== null && _battery.charging === true
             // Shared color for every ring; disk partitions with a custom
             // color override it per-ring via equalColors above.
             ringColor: content._ringColor

@@ -376,6 +376,7 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `splitValueOverride` | `""` | same as `valueOverride` for the split-right readout (the diskIo write half); empty → the `Math.round(splitRawValue) + splitUnit` path. |
 | `unitSmall` | `false` | render the unit suffix smaller (`<font size="1">`) and tight against the number — no leading space — so a long unit doesn't crowd it. Set only by the disk-I/O ring (its "MB/s"); other rings keep the full-size unit. Uses `<font size>` because Qt's StyledText ignores a CSS `font-size:` span (measured). |
 | `splitStacked` | `false` | in split mode, stack the two readouts diagonally (left/read up-and-left toward its half-arc, right/write down-and-right) instead of side-by-side on one line. Set by the disk-I/O split ring, whose "0.1MB/s" readouts are too wide to share a line; temperature split (short "45°C") stays flat. Offsets from [`RingGeometry.splitReadoutOffset`](logic-modules.md#ringgeometryjs). |
+| `charging` | `false` | battery charging cue: draws a [`ChargingGlyph`](#chargingglyphqml) bolt above the centre readout without moving it. Set by `MainContent` on the battery ring only. |
 | `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses slowly. Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` or `updateChecker.restartPending` is true. |
 
 ### Split mode
@@ -426,6 +427,19 @@ This differs from `nestedValues` (CPU cores): cores are *thin* rings
 nested inside a still-visible main ring; disk partitions are *full-stroke*
 rings that **are** the gauge. Both render through the shared
 [`ConcentricArc.qml`](#concentricarcqml) delegate.
+
+### `ChargingGlyph.qml`
+
+`contents/ui/core/ChargingGlyph.qml`: the monochrome vector bolt `Ring` shows
+while `charging` is true. A filled `Shape`, so it follows the theme colour and
+needs no emoji font. It anchors itself centred above `target`. Why the cue is
+a bolt: [`BatterySampler.qml`](#batterysamplerqml-one-per-platform), "Charging
+cue".
+
+| Property | Default | Description |
+|---|---|---|
+| `target` | `null` | the text item to sit above; also drives the glyph's size (0.55 × its `font.pixelSize`) and opacity |
+| `color` | `target.color` | fill and stroke colour; `"#eeeeee"` without a `target` |
 
 ### `ConcentricArc.qml`
 
@@ -1167,6 +1181,19 @@ tick as a dependency so they re-evaluate on every tick — yielding
 the same animation pipeline as the previous static-binding model
 without the hardcoded count assumption.
 
+**Why `availableMetrics` reads the gpu ticks first**: the readiness
+helpers `_gpuUsageReady()` and `_gpuTempReady()` walk the
+`gpuUsageInstantiator` / `gpuTempInstantiator` delegates directly.
+QML tracks only the properties read at initial evaluation of a binding —
+a plain `for (i) { inst.objectAt(i).status }` loop does not re-evaluate
+when a delegate's `.status` changes after the loop was first set up.
+Reading `backend._gpuUsageTick` / `backend._gpuTempTick` as the first
+lines in the `availableMetrics` expression makes them tracked
+dependencies, so every tick bump (onStatusChanged in the delegate)
+triggers a full re-evaluation of the map. The universal sensors'
+`.status` reads below need no tick because `Sensor.status` carries a
+NOTIFY signal that QML's binding engine tracks directly.
+
 The standalone build ships a parallel
 `platforms/standalone/MetricsBackend.qml` exposing the same public
 surface, backed by direct kernel reads through the `ProcReader` /
@@ -1488,6 +1515,103 @@ stored value, so `gpuDetail()` returns stable values between ticks. NVIDIA
 Text-guarded by `tests/standalone-metrics-backend.test.mjs` (the "GpuSampler
 wires AMD/Intel GPU via GpuDiscovery sysfs" and "NVIDIA GPU via GpuSampler"
 test blocks, alongside the MetricsBackend wiring guards).
+
+### `BatterySampler.qml` (one per platform)
+
+The battery-ring source (issue #94). There are **two** —
+`platforms/plasma/BatterySampler.qml` (ksysguard, the
+`org.kde.ksysguard.sensors` import keeps it out of `core/`) and
+`platforms/standalone/BatterySampler.qml` (`/sys/class/power_supply/BAT*`
+via the injected `ProcReader` +
+[`BatteryStatus.js`](logic-modules.md#batterystatusjs)) — each
+instantiated by its `MetricsBackend`. Both feed the shared
+[`BatteryAggregate.js`](logic-modules.md#batteryaggregatejs) and expose the
+**same** `battery` surface, so `MainContent` renders either unchanged. The
+standalone one was extracted (not left inline in `MetricsBackend._sample()`)
+to mirror the Plasma shape and keep the at-cap standalone backend lean.
+
+**Plasma — why a `SensorTreeModel` walk**: ksysguard keys batteries by a UDI
+tail (`power/<udi>/chargePercentage`), not a fixed `BAT0`/`BAT1` index, and
+there is **no** `power/all/chargePercentage` aggregate. So the sampler
+enumerates `power/*/chargePercentage` leaves from the tree (re-walked on
+`rowsInserted` / `rowsRemoved` / `modelReset`, coalesced through a zero-interval
+`Timer`), then spawns **one `Instantiator`** whose per-battery delegate holds the
+percent and `design` `Sensor`s (using the delegate's required `modelData`, not
+a `parent.modelData` lookup). (One Instantiator, not two zipped by index: two
+parallel ones can differ in `count` mid model-change and drop a valid-percent
+battery for a frame.)
+
+**Plasma — system vs peripheral**: ksystemstats' power plugin wraps *every*
+`Solid::Battery`, which includes wireless mice, keyboards and headsets — so
+an unfiltered walk showed a BAT ring at the mouse+keyboard average on a
+battery-less desktop. Probed against the live daemon, peripherals report
+`capacity`, `design` and `charge` as `0`:
+
+```
+power/de-cb-a3-43/name = "Logitech G502"     capacity=0 design=0 charge=0 chargePercentage=58
+power/98-fc-86-a2/name = "Logitech G915 TKL" capacity=0 design=0 charge=0 chargePercentage=67
+```
+
+so a positive `design` both identifies a system battery and supplies its
+capacity weight. The test is **negative** — a peripheral is recognised by its
+zeros — which makes the degraded mode safe: a system battery reporting `0`
+is skipped rather than mistaken for a peripheral's reading. Classification
+waits for the `design` sensor to reach `Ready`, so a desktop never flashes a
+ring during warm-up. Sensor ids are matched with an **anchored** pattern
+because the tree also surfaces regex matcher nodes (the same reason
+`classifyDiscoveredIds` anchors its disk patterns).
+
+**Standalone — cached discovery**: the battery dir set and each battery's
+capacity weight (`energy_full`/`charge_full` — design capacity, drifts on a
+wear timescale of months) are resolved once (bounded warm-up re-list while
+none found, then settles — the CpuTemp/GpuSampler discipline), so the 2 Hz
+`sample()` reads only the live `capacity` + `status` files. A battery-less
+desktop never re-lists after the warm-up window. `available` is a **scalar**
+written only on change, so the backend's `availableMetrics` binding doesn't
+get a fresh object every poll and rebuild the ring strip at 2 Hz.
+
+| Member | Description |
+|---|---|
+| `battery` (readonly property var) | `{ percent: 0–100, charging: bool, available: bool }` from `BatteryAggregate.aggregate()`. `available:false` on a desktop (no discovered batteries) hides the ring via the #52 availability interface. Plasma reads `_tick` first (Instantiator tick-counter pattern); standalone reassigns the object each `sample()`. |
+| `available` (readonly bool, standalone) | Change-gated mirror of `battery.available` for the `availableMetrics` map (see above). |
+| `sample()` (standalone) | Per-tick work; the backend's 500 ms Timer calls it (same pattern as `GpuSampler`). |
+
+**Charging cue.** Both adapters resolve `charging` to the same thing (a
+plugged-in battery, charging **or** full, is charging). `MainContent` passes
+it to `Ring.charging`, which draws a monochrome vector bolt (`core/ChargingGlyph.qml`)
+centred **above** the centre readout when charging and draws nothing while
+discharging; the percentage itself stays vertically fixed across both states
+(no layout shift) — see [`battery-ring/spec.md`](battery-ring/spec.md) § 3.4. The earlier opacity dim
+was removed: `0.55` is exactly `Ring.qml`'s `arcOpacityFactor` for
+subordinate nested arcs, so a discharging battery read as a sub-ring.
+
+The two hosts derive `charging` from different data because ksysguard
+exposes **no** charge-state enum and its `chargeRate` sign is unreliable:
+ksystemstats reported `-23.5098 W` on a laptop that was charging at
+`+23.5 W` in UPower. Plasma therefore subscribes to the `powermanagement`
+DataEngine through `plasma5support` and maps its aggregate `Battery.State`
+(`Charging` or `FullyCharged` → charging); the engine already ORs
+`isPowerSupply()` system batteries and skips peripherals. Standalone reads
+sysfs `status` (`Charging` / `Full` → charging).
+
+Text-guarded by `tests/metrics-backend.test.mjs` (Plasma: the single-Instantiator
++ `SensorTreeModel`-walk + tick-counter + `aggregate()` wiring + the
+`powermanagement` State charging SCENARIO) and
+`tests/standalone-metrics-backend.test.mjs` (standalone: delegation to the
+child, the change-gated `available`, cached discovery, sysfs reads); the pure
+fold is covered in Node by `tests/battery-aggregate.test.mjs`.
+
+### `CpuTempPath.qml`
+
+`contents/ui/platforms/standalone/CpuTempPath.qml` resolves the CPU
+temperature sysfs file for the standalone backend: it walks
+`/sys/class/hwmon` and falls back to `/sys/class/thermal` through the
+injected `ProcReader`, delegating the "which entry is the CPU" decisions
+to `CpuTempDiscovery.js`. Extracted from `MetricsBackend.qml` to stay
+under the 500-line cap; stateless, since the caller owns the resolved path
+and the bounded warm-up retry.
+
+TODO: flesh out `tests/qml/tst_CpuTempPath.qml` beyond the smoke stub.
 
 ## Update-notification flow
 

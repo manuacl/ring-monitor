@@ -384,3 +384,109 @@ test("TempSensorDiscovery implements the two-phase discovery via the pure catalo
     assert.match(TEMP_DISCOVERY_SOURCE, /if\s*\(\s*!discovery\.active\s*\)/, "the walk must bail out while the gate is off");
     assert.match(TEMP_DISCOVERY_SOURCE, /enabled:\s*discovery\.active/, "probe Sensors must be enabled only while the gate is on");
 });
+
+// ── Battery (BatterySampler) ─────────────────────────────────────────
+
+const BATTERY_SOURCE = readFileSync(join(__dirname, "..", "contents", "ui", "platforms", "plasma", "BatterySampler.qml"), "utf8");
+
+test("MetricsBackend instantiates BatterySampler and exposes battery accessor", () => {
+    // BatterySampler owns the discovery + aggregation so MetricsBackend stays
+    // under the 500-line cap; the backend forwards the reactive property.
+    assert.match(SOURCE, /BatterySampler\s*{/, "must instantiate BatterySampler");
+    assert.match(SOURCE, /id:\s*batterySampler\b/, "BatterySampler must have id: batterySampler");
+    assert.match(SOURCE, /readonly\s+property\s+var\s+battery\s*:\s*batterySampler\.battery/, "battery must forward batterySampler.battery as a reactive property");
+});
+
+test('availableMetrics flags "battery" via batterySampler.battery.available', () => {
+    // battery availability is derived from BatteryAggregate.aggregate —
+    // false on a host with no battery sensors, so the ring is not shown.
+    assert.match(SOURCE, /"battery":\s*batterySampler\.battery\.available/, 'availableMetrics map must gate "battery" on batterySampler.battery.available');
+});
+
+test("BatterySampler discovers batteries by walking the SensorTreeModel for chargePercentage leaves", () => {
+    // ksysguard has no aggregate power/all/chargePercentage — each physical
+    // battery appears as power/<id>/chargePercentage where <id> is the serial
+    // or UDI tail. The sampler must enumerate the tree, not hardcode an id.
+    assert.match(BATTERY_SOURCE, /SensorTreeModel\s*{[\s\S]*?id:\s*batteryTree/, "must declare SensorTreeModel { id: batteryTree }");
+    assert.match(BATTERY_SOURCE, /chargePercentage/, "must search for chargePercentage leaves");
+    assert.match(BATTERY_SOURCE, /function\s+_refresh\s*\(/, "must declare _refresh() discovery function");
+});
+
+test("BatterySampler uses ONE Instantiator whose delegate holds both per-battery sensors", () => {
+    // A single Instantiator keeps the percent/design pair index-coherent: two
+    // parallel Instantiators zipped by index could differ in count mid model
+    // change and drop a valid-percent battery for one frame.
+    assert.match(BATTERY_SOURCE, /Instantiator\s*{[\s\S]*?id:\s*batteryInst/, "must declare a single Instantiator { id: batteryInst }");
+    assert.doesNotMatch(BATTERY_SOURCE, /id:\s*percentInst|id:\s*rateInst/, "must not zip two parallel Instantiators by index");
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/chargePercentage["']/, "delegate must build a chargePercentage sensorId from modelData");
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/design["']/, "delegate must build a design sensorId from modelData");
+});
+
+test("BatterySampler uses _tick to drive reactive battery re-evaluation", () => {
+    assert.match(BATTERY_SOURCE, /property\s+int\s+_tick\s*:/, "must declare property int _tick");
+    assert.match(BATTERY_SOURCE, /onValueChanged:\s*sampler\._tick\+\+/, "sensors must bump _tick onValueChanged");
+    assert.match(BATTERY_SOURCE, /onObjectAdded:\s*sampler\._tick\+\+/, "Instantiator must bump _tick onObjectAdded");
+    assert.match(BATTERY_SOURCE, /onObjectRemoved:\s*sampler\._tick\+\+/, "Instantiator must bump _tick onObjectRemoved");
+});
+
+test("BatterySampler battery property reads _tick as its first reactive dependency", () => {
+    // Reading _tick first makes every field a tracked dependency so the binding
+    // re-evaluates whenever any sensor value changes (standard tick-counter pattern).
+    assert.match(BATTERY_SOURCE, /readonly\s+property\s+var\s+battery\s*:\s*\{[\s\S]{0,50}sampler\._tick/, "battery property must read _tick as its first reactive dependency");
+    assert.match(BATTERY_SOURCE, /readonly\s+property\s+var\s+battery\s*:\s*\{[\s\S]{0,100}sampler\._powerCharging/, "battery property must read the DataEngine charging state so state-only changes re-evaluate it");
+});
+
+test("BatterySampler imports BatteryAggregate and calls aggregate()", () => {
+    assert.match(BATTERY_SOURCE, /import\s+["']\.\.\/\.\.\/core\/BatteryAggregate\.js["']\s+as\s+BatteryAggregate/, "must import core/BatteryAggregate.js with the correct relative path");
+    assert.match(BATTERY_SOURCE, /BatteryAggregate\.aggregate\s*\(/, "battery binding must call BatteryAggregate.aggregate(records)");
+});
+
+test("BatterySampler reads charging from the powermanagement DataEngine State", () => {
+    // SCENARIO: on a laptop charging over AC, ksysguard's chargeRate read
+    // -23.5 W (ksystemstats/Solid sign is not portable), so the old rate >= 0
+    // heuristic never lit the charging cue. The powermanagement DataEngine's
+    // `Battery.State` already ORs system batteries (isPowerSupply) and maps
+    // Solid Charging/FullyCharged, matching standalone's status="Full" →
+    // charging. Scroll the whole file: the DataSource appears after the
+    // battery property.
+    assert.match(BATTERY_SOURCE, /import\s+org\.kde\.plasma\.plasma5support\s+as\s+P5Support/, "must import plasma5support as P5Support");
+    assert.match(BATTERY_SOURCE, /P5Support\.DataSource\s*{[\s\S]*?engine:\s*["']powermanagement["']/, "must use the powermanagement DataEngine");
+    assert.match(BATTERY_SOURCE, /connectedSources:\s*\[\s*["']Battery["']\s*\]/, "must subscribe to the aggregate Battery source");
+    assert.match(BATTERY_SOURCE, /_powerState\s*===\s*["']Charging["']\s*\|\|\s*_powerState\s*===\s*["']FullyCharged["']/, "Charging and FullyCharged must map to charging (full plugged-in reads bright)");
+    assert.match(BATTERY_SOURCE, /"charging":\s*sampler\._powerCharging/, "records must carry the DataEngine charging state");
+    assert.doesNotMatch(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/chargeRate["']|node\.rateValue|rateSensor/, "must not infer charging from ksysguard chargeRate");
+});
+
+test("SCENARIO: BatterySampler counts only system batteries, not peripherals", () => {
+    // A desktop with a wireless mouse + keyboard showed a BAT ring at ~72%,
+    // the average of the two, because ksystemstats' power plugin wraps EVERY
+    // Solid::Battery. Probed on the live daemon: peripherals report
+    // capacity/design/charge as 0 while a system battery does not, so a
+    // positive `design` is the discriminant.
+    assert.match(BATTERY_SOURCE, /sensorId:\s*modelData\s*\+\s*["']\/design["']/, "delegate must subscribe to the per-battery design sensor");
+    assert.match(BATTERY_SOURCE, /design\s*<=\s*0[\s\S]{0,20}continue/, "a non-positive design reading must skip the record (peripheral)");
+    assert.match(BATTERY_SOURCE, /designStatus\s*!==\s*Sensors\.Sensor\.Ready[\s\S]{0,20}continue/, "classification must wait for the design sensor to go Ready, so a desktop never flashes a ring during warm-up");
+});
+
+test("BatterySampler weights each battery by its design capacity, not 1", () => {
+    // The old weight:1 rested on "ksysguard does not cheaply expose per-battery
+    // capacity", which is false — power/<udi>/design is in allSensors. Equal
+    // weights made a 3 Wh + 72 Wh pack report a different percentage on Plasma
+    // than on standalone for the same laptop.
+    assert.match(BATTERY_SOURCE, /"weight":\s*design/, "weight must be the design capacity");
+    assert.doesNotMatch(BATTERY_SOURCE, /"weight":\s*1\b/, "must not fall back to an unweighted mean");
+});
+
+test("BatterySampler matches chargePercentage ids with an anchored pattern", () => {
+    // SensorTreeModel also surfaces regex MATCHER nodes, so a substring test
+    // can yield a garbage prefix — the same reason classifyDiscoveredIds
+    // anchors its disk patterns (see the disk/(?!all).*/usedPercent case).
+    assert.match(BATTERY_SOURCE, /\^power\\\/\[/, "must anchor the sensor-id pattern at ^power/");
+    assert.match(BATTERY_SOURCE, /chargePercentage\$/, "must anchor the sensor-id pattern at the end");
+    assert.doesNotMatch(BATTERY_SOURCE, /indexOf\s*\(\s*["']\/chargePercentage["']\s*\)/, "must not classify ids with an unanchored substring search");
+});
+
+test("BatterySampler re-runs discovery on batteryTree structural changes", () => {
+    assert.match(BATTERY_SOURCE, /Connections\s*{[\s\S]*?target:\s*batteryTree[\s\S]*?onRowsInserted/, "must reconnect on batteryTree.onRowsInserted");
+    assert.match(BATTERY_SOURCE, /Connections\s*{[\s\S]*?target:\s*batteryTree[\s\S]*?onRowsRemoved/, "must reconnect on batteryTree.onRowsRemoved");
+});

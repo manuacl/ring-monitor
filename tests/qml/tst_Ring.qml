@@ -34,6 +34,7 @@ Item {
             ring.value = 0;
             ring.rawValue = NaN;
             ring.unit = "%";
+            ring.charging = false;
             ring.nestedValues = [];
             ring.equalValues = [];
             ring.equalColors = [];
@@ -76,6 +77,21 @@ Item {
             ring.value = 42.6;
             tryCompare(ring, "displayValue", 42.6, 1000);
             compare(ring._valueText, "43%");
+        }
+        function test_charging_glyph_follows_the_readout() {
+            ring.value = 42;
+            tryCompare(ring, "displayValue", 42, 1000);
+            compare(ring._valueText, "42%");
+            compare(ring._chargingGlyphAboveValue, false);
+            const valueCenterY = ring._valueCenterY;
+            ring.charging = true;
+            compare(ring._valueText, "42%");
+            tryCompare(ring, "_chargingGlyphAboveValue", true);
+            fuzzyCompare(ring._valueCenterY, valueCenterY, 0.01);
+            ring.charging = false;
+            compare(ring._valueText, "42%");
+            compare(ring._chargingGlyphAboveValue, false);
+            fuzzyCompare(ring._valueCenterY, valueCenterY, 0.01);
         }
 
         // ── Preformatted number override (disk-I/O MB/s, issue #77) ──

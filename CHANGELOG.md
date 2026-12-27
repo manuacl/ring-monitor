@@ -12,6 +12,8 @@ user-facing only.
 
 ## [Unreleased]
 
+## [0.20.1] — 2026-12-27
+
 ### Fixed
 
 - Standalone AppImage: the settings window is readable again on a dark colour scheme (#182). Its background stayed light while the text turned white.

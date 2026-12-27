@@ -27,6 +27,8 @@ jobs:
   #            *.js) because several Node tests are text-level guards that
   #            read .qml source (e.g. disk-partitions.test.mjs asserts on
   #            DiskPartitions.qml) — a .qml edit can legitimately fail them.
+  #            Same for every other path listed: a test that reads a file
+  #            outside this filter is skipped when only that file changes.
   #   - `qml`  feeds qmllint/qmlformat/qmltestrunner over every .qml.
   #   - `standalone` feeds the C++ build, which bundles only core/ +
   #            platforms/standalone/ QML (plus the C++, CMakeLists, and
@@ -55,7 +57,11 @@ jobs:
             js:
               - 'contents/ui/**'
               - 'tests/*.test.mjs'
-              - 'scripts/**' # some tests read these scripts
+              - 'contents/config/**'
+              - 'standalone/**'
+              - 'scripts/**'
+              - 'CMakeLists.txt'
+              - 'metadata.json'
             qml:
               - 'contents/ui/**'
               - 'tests/qml/**'

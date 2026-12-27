@@ -12,6 +12,14 @@ user-facing only.
 
 ## [Unreleased]
 
+### Fixed
+
+- Standalone AppImage: the settings window is readable again on a dark colour scheme (#182). Its background stayed light while the text turned white.
+
+### Technical
+
+- fix(standalone): bundle Kirigami 6.8.0 instead of 6.0.0 in the AppImage (#182). Kirigami before 6.8.0 fails to load its desktop `Theme.qml` (KDE bug 491294) and falls back to hardcoded light colours, so `Kirigami.Theme` disagreed with the palette the Fusion controls use. The Qt floor (6.5) and the glibc floor of the AppImage are unchanged. Guarded by `tests/build-kirigami-version.test.mjs`.
+
 ## [0.20.0] — 2026-12-24
 
 ### Added

@@ -55,6 +55,7 @@ jobs:
             js:
               - 'contents/ui/**'
               - 'tests/*.test.mjs'
+              - 'scripts/**' # some tests read these scripts
             qml:
               - 'contents/ui/**'
               - 'tests/qml/**'

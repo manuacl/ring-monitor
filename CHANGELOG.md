@@ -14,7 +14,7 @@ user-facing only.
 
 ### Other
 
-- docs(releasing): upload the `.plasmoid` file to the KDE Store, never a link to the GitHub asset, which may not reach Plasma's widget manager.
+- docs(releasing): KDE Store upload notes: prefer the `.plasmoid` file over a link to the GitHub asset, and expect up to an hour before Plasma offers the new version.
 
 ## [0.21.0] — 2026-12-27
 

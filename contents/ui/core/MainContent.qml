@@ -347,6 +347,7 @@ GridLayout {
             fontScale: content.configStore.fontScalePercent / 100
             trackOpacity: content.configStore.trackOpacity
             arcOpacity: content.configStore.arcOpacity
+            animationsEnabled: content.configStore.animationsEnabled
 
             // Update badge (available, or installed and awaiting a Plasma
             // restart) only on the first ring of the strip — one

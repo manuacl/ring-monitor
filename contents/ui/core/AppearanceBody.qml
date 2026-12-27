@@ -13,19 +13,13 @@ Kirigami.FormLayout {
 
     // Adapter input (injected by wrapper). Surface contract: any QML
     // item with a writable `color` property and an `accepted` signal
-    // fired when the user confirms a new colour. Both
-    // `platforms/plasma/ColorPicker.qml` and
-    // `platforms/standalone/ColorPicker.qml` honour this.
+    // fired when the user confirms a new colour. Both platforms'
+    // `ColorPicker.qml` honour this.
     property Component colorPickerComponent
 
-    // Standalone-only controls (plasmashell owns the Plasma slot
-    // position): docs/components.md § AppearanceBody.
+    // Standalone-only controls, inert on Plasma: docs/components.md § AppearanceBody.
     property bool windowPlacementVisible: false
-
-    // Standalone-only (inert on Plasma): docs/components.md § AppearanceBody.
     property bool ringSpacingVisible: false
-
-    // Standalone-only (inert on Plasma): docs/components.md § AppearanceBody.
     property bool ringSizeVisible: false
 
     // ── Bridged via aliases in the wrapper (cfg_orientation ↔ body.orientation, etc.) ──
@@ -39,6 +33,7 @@ Kirigami.FormLayout {
     property real textOpacity: 1.0
     property real trackOpacity: 0.15
     property real arcOpacity: 1.0
+    property bool animationsEnabled: true
     property string colorTheme: "system"
     property string colorMode: "auto"
     property color customColorLight: "#3daee9"
@@ -290,6 +285,14 @@ Kirigami.FormLayout {
         }
     }
 
+    QQC2.CheckBox {
+        id: animationsCheck
+        Kirigami.FormData.label: qsTr("Animations:")
+        text: qsTr("Smooth transitions (uses more GPU)")
+        checked: body.animationsEnabled
+        onToggled: body.animationsEnabled = checked
+    }
+
     Item {
         Kirigami.FormData.isSection: true
     }
@@ -482,6 +485,7 @@ Kirigami.FormLayout {
     readonly property alias _textSlider: textSlider
     readonly property alias _trackSlider: trackSlider
     readonly property alias _arcSlider: arcSlider
+    readonly property alias _animationsCheck: animationsCheck
     readonly property alias _themeCombo: themeCombo
     readonly property alias _modeAuto: modeAuto
     readonly property alias _modeLight: modeLight

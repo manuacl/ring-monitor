@@ -25,6 +25,12 @@ Item {
         visible: false
     }
 
+    SignalSpy {
+        id: badgeSpy
+        target: ring
+        signalName: "updateBadgeClicked"
+    }
+
     TestCase {
         name: "Ring"
         when: windowShown
@@ -49,11 +55,50 @@ Item {
             ring.fontFamily = "";
             ring.fontWeight = Font.Light;
             ring.fontScale = 1.0;
+            ring.showUpdateBadge = false;
+            ring.animationsEnabled = true;
             // Wait for animations triggered by previous tests to settle.
             tryCompare(ring, "displayValue", 0);
             tryCompare(ring, "displayRawValue", 0);
             tryCompare(ring, "displaySplitValue", 0);
             tryCompare(ring, "displaySplitRawValue", 0);
+        }
+
+        // ── Animations toggle (#184) ──────────────────────────────
+        // SCENARIO: 400 ms of easing on every 500 ms sample kept the widget
+        // redrawing at the refresh rate; off must apply each value at once.
+        function test_SCENARIO_animations_off_applies_every_value_at_once() {
+            ring.animationsEnabled = false;
+            ring.splitMode = true;
+            ring.nestedValues = [30];
+            ring.equalValues = [40];
+            ring.value = 80;
+            ring.rawValue = 55;
+            ring.splitValue = 60;
+            ring.splitRawValue = 45;
+            compare(ring.displayValue, 80);
+            compare(ring.displayRawValue, 55);
+            compare(ring.displaySplitValue, 60);
+            compare(ring.displaySplitRawValue, 45);
+            compare(ring._nestedRepeater.itemAt(0).animationsEnabled, false);
+            compare(ring._equalRepeater.itemAt(0).animationsEnabled, false);
+        }
+        function test_animations_on_eases_the_value() {
+            ring.value = 80;
+            verify(ring.displayValue < 80);
+            tryCompare(ring, "displayValue", 80);
+        }
+        function test_update_badge_follows_the_ring() {
+            const badge = findChild(ring, "updateBadge");
+            verify(!badge.visible);
+            ring.showUpdateBadge = true;
+            verify(badge.visible);
+            verify(badge._pulseAnimation.running);
+            ring.animationsEnabled = false;
+            verify(!badge._pulseAnimation.running);
+            badgeSpy.clear();
+            mouseClick(badge);
+            compare(badgeSpy.count, 1);
         }
 
         // ── Center label / value text rendering ───────────────────

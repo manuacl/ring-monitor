@@ -42,6 +42,7 @@ Item {
         property int fontScalePercent: 100
         property real trackOpacity: 0.2
         property real arcOpacity: 1.0
+        property bool animationsEnabled: true
         property bool showCpuCores: false
         property string colorTheme: "system"
         property string colorMode: "system"
@@ -132,6 +133,7 @@ Item {
             configStub.fontFamily = "";
             configStub.fontWeight = 300;
             configStub.fontScalePercent = 100;
+            configStub.animationsEnabled = true;
             metricsStub.loading = false;
             metricsStub.availableMetrics = null;
             configStub.mergeCpuTemp = false;
@@ -179,6 +181,10 @@ Item {
                 compare(ring.fontWeight, 700);
                 fuzzyCompare(ring.fontScale, 1.2, 0.0001);
             }
+        }
+        function test_animations_toggle_reaches_the_rings() {
+            configStub.animationsEnabled = false;
+            tryCompare(ringDelegateFor("cpu"), "animationsEnabled", false);
         }
         // The standalone ini store does not enforce main.xml's 100–900.
         function test_out_of_range_font_weight_is_clamped() {

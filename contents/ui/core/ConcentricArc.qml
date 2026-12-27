@@ -25,10 +25,12 @@ Item {
     property real arcOpacity: 1.0
     property real trackOpacityFactor: 1.0
     property real arcOpacityFactor: 1.0
+    property bool animationsEnabled: true
 
     // Smooth this ring's value the same way the main ring smooths displayValue.
     property real dv: value
     Behavior on dv {
+        enabled: arc.animationsEnabled
         NumberAnimation {
             duration: 400
             easing.type: Easing.OutCubic

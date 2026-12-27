@@ -88,7 +88,8 @@ guard can't see (binding flow, signal emission, layout):
 
 | File | Covers |
 |---|---|
-| `tst_Ring.qml` | label / value / unit rendering, sweep angles, `nestedValues` count, split mode, `rawValue` override, font family / weight / scale, label elide, badge unscaled |
+| `tst_Ring.qml` | label / value / unit rendering, sweep angles, `nestedValues` count, split mode, `rawValue` override, font family / weight / scale, label elide, badge unscaled, animations toggle |
+| `tst_UpdateBadge.qml` | finite pulse, full opacity at rest, no pulse with animations off, click |
 | `tst_MetricRow.qml` | row layout, checkbox state, `extraContent`, disabled cascade |
 | `tst_DraggableList.qml` | `rowModel` forwarding, drag scenarios, no-op drags |
 | `tst_MetricsBody.qml` | order CSV ↔ model, `isEnabled` / `setEnabled`, descriptions, `tempUnit` radios |

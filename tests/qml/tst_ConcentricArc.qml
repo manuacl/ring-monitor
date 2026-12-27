@@ -25,8 +25,15 @@ Item {
         when: windowShown
 
         function init() {
+            arc.animationsEnabled = true;
             arc.value = 0;
             tryCompare(arc, "dv", 0, 1000);
+        }
+
+        function test_animations_off_applies_the_value_at_once() {
+            arc.animationsEnabled = false;
+            arc.value = 75;
+            compare(arc.dv, 75);
         }
 
         function test_smoke_loads_with_defaults() {

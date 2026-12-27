@@ -224,6 +224,10 @@ range `main.xml` accepts, so a stored value always shows itself; an off-grid
 hand-edited weight shows the nearest entry. How `Ring` applies them:
 [Ring → Font](#font).
 
+**Animations.** `animationsEnabled` (default `true`), on both hosts: turns off
+the easing of the rings and the update-badge pulse, for machines where the
+constant redrawing is too expensive. Why: [Ring → Animation](#animation).
+
 ## `WidgetBackground.qml`
 
 A stadium (pill) drawn behind the rings by one `Shape`, mounted by each
@@ -364,6 +368,7 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `fontFamily` | `""` | font family of the label and values; empty = the application font (see [Font](#font)) |
 | `fontWeight` | `Font.Light` | weight of the large centre readouts only; the small label keeps the regular weight |
 | `fontScale` | `1.0` | multiplier on `labelPx` / `valuePx` (the ring geometry does not change); `MainContent` passes `fontScalePercent / 100` |
+| `animationsEnabled` | `true` | ease value changes and pulse the update badge; off = each value applies at once (see [Animation](#animation)) |
 | `nestedValues` | `[]` | optional 0–100 array → thin concentric rings nested *inside* the main ring (CPU cores) |
 | `equalValues` | `[]` | optional 0–100 array → equal-thickness concentric rings that *replace* the main arc, one per selected disk partition. When non-empty the main/split arcs hide and the centre shows `rawValue` (the parent passes the partition average). Distinct from `nestedValues`, which keeps the main ring. |
 | `equalColors` | `[]` | optional per-index colors aligned to `equalValues` (issue #67) — entry `i` colors ring `i`; a missing/empty entry falls back to `ringColor`. Default `[]` keeps every disk ring on the shared color. `MainContent` fills it from `DiskMetrics.resolveRingColors`. |
@@ -377,7 +382,7 @@ A circular gauge: 270° arc starting at 135° (90° gap at the bottom).
 | `unitSmall` | `false` | render the unit suffix smaller (`<font size="1">`) and tight against the number — no leading space — so a long unit doesn't crowd it. Set only by the disk-I/O ring (its "MB/s"); other rings keep the full-size unit. Uses `<font size>` because Qt's StyledText ignores a CSS `font-size:` span (measured). |
 | `splitStacked` | `false` | in split mode, stack the two readouts diagonally (left/read up-and-left toward its half-arc, right/write down-and-right) instead of side-by-side on one line. Set by the disk-I/O split ring, whose "0.1MB/s" readouts are too wide to share a line; temperature split (short "45°C") stays flat. Offsets from [`RingGeometry.splitReadoutOffset`](logic-modules.md#ringgeometryjs). |
 | `charging` | `false` | battery charging cue: draws a [`ChargingGlyph`](#chargingglyphqml) bolt above the centre readout without moving it. Set by `MainContent` on the battery ring only. |
-| `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses slowly. Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` or `updateChecker.restartPending` is true. |
+| `showUpdateBadge` | `false` | when true, render a small coloured dot in the 90° bottom gap (just left of the label) that pulses a few times, then stays still ([`UpdateBadge`](#updatebadgeqml)). Emits `updateBadgeClicked()` on click — the parent uses it to open the config dialog at the "New release" tab. Set by `MainContent` on the first ring only when `updateChecker.updateAvailable` or `updateChecker.restartPending` is true. |
 
 ### Split mode
 
@@ -441,6 +446,15 @@ cue".
 | `target` | `null` | the text item to sit above; also drives the glyph's size (0.55 × its `font.pixelSize`) and opacity |
 | `color` | `target.color` | fill and stroke colour; `"#eeeeee"` without a `target` |
 
+### `UpdateBadge.qml`
+
+`contents/ui/core/UpdateBadge.qml`: the "update available" dot `Ring` shows
+while `showUpdateBadge` is true. It pulses 5 times (9 s) each time it appears,
+then stays still: an endless pulse kept the widget redrawing at the display's
+refresh rate for as long as the update was pending (#184). Props:
+`baseOpacity`, `animationsEnabled` (off = no pulse), `color`, `width`; signal
+`clicked`. Covered by `tests/qml/tst_UpdateBadge.qml`.
+
 ### `ConcentricArc.qml`
 
 One concentric track + active arc at a given `radius` / `stroke`, with the
@@ -450,7 +464,7 @@ same 400 ms OutCubic value smoothing as the main ring. Extracted from
 (`0.6` / `0.55`); the disk `Repeater` passes the full `ringStroke` + the
 default `1.0` factors. Props: `radius`, `stroke`, `value` (0–100),
 `ringColor`, `trackOpacity`, `arcOpacity`, `trackOpacityFactor`,
-`arcOpacityFactor`. Covered by `tests/qml/tst_ConcentricArc.qml`.
+`arcOpacityFactor`, `animationsEnabled`. Covered by `tests/qml/tst_ConcentricArc.qml`.
 
 ### Sizing
 
@@ -499,6 +513,13 @@ The tooltips keep the system font on purpose: the setting is about the rings.
 (`NumberAnimation`, 400 ms, `OutCubic`). This means sudden value changes
 are eased rather than snapped. Nested rings have their own `dv` with the
 same easing.
+
+Samples land every 500 ms, so 400 ms of easing keeps the scene graph drawing
+at the display's refresh rate most of the time. On an old GPU or driver that
+costs enough to slow the desktop down (#184). `animationsEnabled: false`
+(Appearance → Animations, on both hosts) disables every `Behavior` and the
+[badge](#updatebadgeqml) pulse: the widget then draws only when a sample
+changes something, a few frames per second.
 
 ### Tests
 
@@ -1053,6 +1074,7 @@ future reader) consumes `configStore.X` instead of reaching into
 | `textOpacity` | `real` | `Plasmoid.configuration.textOpacity` |
 | `trackOpacity` | `real` | `Plasmoid.configuration.trackOpacity` |
 | `arcOpacity` | `real` | `Plasmoid.configuration.arcOpacity` |
+| `animationsEnabled` | `bool` | `Plasmoid.configuration.animationsEnabled` — default `true`; see [Ring → Animation](#animation) |
 | `colorTheme` | `string` | `Plasmoid.configuration.colorTheme` |
 | `colorMode` | `string` | `Plasmoid.configuration.colorMode` |
 | `customColorLight` | `color` | `Plasmoid.configuration.customColorLight` |

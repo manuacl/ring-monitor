@@ -61,6 +61,7 @@ const BRIDGED_KEYS = [
     ["textOpacity", "textOpacity"],
     ["trackOpacity", "trackOpacity"],
     ["arcOpacity", "arcOpacity"],
+    ["animationsEnabled", "animationsEnabled"],
     ["colorTheme", "colorTheme"],
     ["colorMode", "colorMode"],
     ["customColorLight", "customColorLight"],

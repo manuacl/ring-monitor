@@ -78,6 +78,8 @@ Item {
     readonly property int fontScalePercent: Plasmoid.configuration.fontScalePercent ?? 100
     readonly property real trackOpacity: Plasmoid.configuration.trackOpacity
     readonly property real arcOpacity: Plasmoid.configuration.arcOpacity
+    // `!== false`: a brand-new key can read back undefined (see Font group).
+    readonly property bool animationsEnabled: Plasmoid.configuration.animationsEnabled !== false
     readonly property string colorTheme: Plasmoid.configuration.colorTheme
     readonly property string colorMode: Plasmoid.configuration.colorMode
     readonly property color customColorLight: Plasmoid.configuration.customColorLight

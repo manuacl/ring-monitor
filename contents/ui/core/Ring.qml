@@ -28,6 +28,10 @@ Item {
     property real trackOpacity: 0.15
     property real arcOpacity: 1.0
 
+    // Off = one redraw per new sample instead of ~400 ms of frames every
+    // 500 ms: docs/components.md § Ring → Animation (issue #184).
+    property bool animationsEnabled: true
+
     // Optional: array of 0-100 values rendered as concentric inner rings
     // (e.g. per-core CPU usage inside the total CPU ring)
     property var nestedValues: []
@@ -114,6 +118,7 @@ Item {
     // and (when no rawValue override) the centre text.
     property real displayValue: value
     Behavior on displayValue {
+        enabled: root.animationsEnabled
         NumberAnimation {
             duration: 400
             easing.type: Easing.OutCubic
@@ -126,6 +131,7 @@ Item {
     // case where the displayed value IS the percent.
     property real displayRawValue: isFinite(rawValue) ? rawValue : value
     Behavior on displayRawValue {
+        enabled: root.animationsEnabled
         NumberAnimation {
             duration: 400
             easing.type: Easing.OutCubic
@@ -162,6 +168,7 @@ Item {
     // two halves move in sync visually.
     property real displaySplitValue: splitValue
     Behavior on displaySplitValue {
+        enabled: root.animationsEnabled
         NumberAnimation {
             duration: 400
             easing.type: Easing.OutCubic
@@ -171,6 +178,7 @@ Item {
 
     property real displaySplitRawValue: splitRawValue
     Behavior on displaySplitRawValue {
+        enabled: root.animationsEnabled
         NumberAnimation {
             duration: 400
             easing.type: Easing.OutCubic
@@ -340,6 +348,7 @@ Item {
 
             delegate: ConcentricArc {
                 required property int index
+                animationsEnabled: root.animationsEnabled
                 radius: root.nestedLayout.radii[index] || 0
                 stroke: root.nestedStroke
                 value: root.nestedValues[index] || 0
@@ -361,6 +370,7 @@ Item {
 
             delegate: ConcentricArc {
                 required property int index
+                animationsEnabled: root.animationsEnabled
                 radius: root.equalLayout.radii[index] || 0
                 stroke: root.equalLayout.stroke
                 value: root.equalValues[index] || 0
@@ -427,52 +437,18 @@ Item {
             elide: Text.ElideRight
         }
 
-        // ── Update-available badge (90° gap, left of the label) ─────────
-        // Discreet dot sized to ~55% of the unscaled label size, anchored to labelText's
-        // left edge. Pulse animation (opacity 0.45 ↔ 1.0, 1.8s breath
-        // cycle) draws the eye without crying for attention. Hover /
-        // click area is generous enough for fingers but the rendered
-        // dot stays small.
-        Rectangle {
-            id: updateBadge
+        UpdateBadge {
             objectName: "updateBadge"
             visible: root.showUpdateBadge
-            width: Math.max(6, Math.round(root.dims.baseLabelPx * 0.55))
-            height: width
-            radius: width / 2
+            animationsEnabled: root.animationsEnabled
+            baseOpacity: root.textOpacity
             color: root.ringColor
-            // Black outline so the dot stays readable on any background
-            // (e.g. a red wallpaper that camouflages a red ringColor).
-            border.color: "black"
-            border.width: 1
-            opacity: root.textOpacity
+            // Sized on the unscaled label: fontScale must not resize the dot.
+            width: Math.max(6, Math.round(root.dims.baseLabelPx * 0.55))
             anchors.right: labelText.left
             anchors.rightMargin: Math.max(4, Math.round(root.dims.baseLabelPx * 0.5))
             anchors.verticalCenter: labelText.verticalCenter
-
-            SequentialAnimation on opacity {
-                running: updateBadge.visible
-                loops: Animation.Infinite
-                NumberAnimation {
-                    from: root.textOpacity
-                    to: 0.45 * root.textOpacity
-                    duration: 900
-                    easing.type: Easing.InOutSine
-                }
-                NumberAnimation {
-                    from: 0.45 * root.textOpacity
-                    to: root.textOpacity
-                    duration: 900
-                    easing.type: Easing.InOutSine
-                }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6   // larger hit-target than the dot
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.updateBadgeClicked()
-            }
+            onClicked: root.updateBadgeClicked()
         }
     }
 
@@ -490,6 +466,7 @@ Item {
     readonly property bool _fullArcVisible: arcShape.visible
     readonly property int _equalRingCount: equalRepeater.count
     readonly property alias _equalRepeater: equalRepeater
+    readonly property alias _nestedRepeater: nestedRepeater
     readonly property bool _leftArcVisible: leftArcShape.visible
     readonly property bool _rightArcVisible: rightArcShape.visible
     readonly property bool _splitValueTextVisible: splitValueText.visible

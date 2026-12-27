@@ -69,6 +69,7 @@ Settings {
     property int fontScalePercent: 100
     property real trackOpacity: 0.15
     property real arcOpacity: 1.0
+    property bool animationsEnabled: true
     property string colorTheme: "system"
     property string colorMode: "auto"
     property color customColorLight: "#3daee9"

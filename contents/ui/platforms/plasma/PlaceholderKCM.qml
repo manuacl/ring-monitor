@@ -86,6 +86,8 @@ KCM.SimpleKCM {
     property var cfg_trackOpacityDefault
     property var cfg_arcOpacity
     property var cfg_arcOpacityDefault
+    property var cfg_animationsEnabled
+    property var cfg_animationsEnabledDefault
     property var cfg_colorTheme
     property var cfg_colorThemeDefault
     property var cfg_colorMode

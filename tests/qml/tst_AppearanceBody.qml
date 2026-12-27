@@ -57,6 +57,7 @@ Item {
             body.textOpacity = 1.0;
             body.trackOpacity = 0.15;
             body.arcOpacity = 1.0;
+            body.animationsEnabled = true;
             body.textColorMode = "system";
             body.fontFamily = "";
             body.fontWeight = 300;
@@ -84,6 +85,13 @@ Item {
         function test_arcOpacity_drives_slider_value() {
             body.arcOpacity = 0.25;
             compare(body._arcSlider.value, 0.25);
+        }
+        function test_animations_checkbox_binds_two_way() {
+            verify(body._animationsCheck.checked, "on by default");
+            mouseClick(body._animationsCheck);
+            compare(body.animationsEnabled, false);
+            body.animationsEnabled = true;
+            verify(body._animationsCheck.checked);
         }
         function test_ringSize_drives_slider_value() {
             body.ringSize = 240;
@@ -175,7 +183,7 @@ Item {
         // ── Round trip: write → read each property name ───────────────
         // Catches a typo in any of the 4 property declarations.
         function test_all_bridged_properties_readwrite() {
-            const keys = ["orientation", "ringSize", "ringSpacingPercent", "windowAnchorCorner", "windowMarginX", "windowMarginY", "textOpacity", "trackOpacity", "arcOpacity", "textColorMode", "customTextColorLight", "customTextColorDark", "fontFamily", "fontWeight", "fontScalePercent"];
+            const keys = ["orientation", "ringSize", "ringSpacingPercent", "windowAnchorCorner", "windowMarginX", "windowMarginY", "textOpacity", "trackOpacity", "arcOpacity", "animationsEnabled", "textColorMode", "customTextColorLight", "customTextColorDark", "fontFamily", "fontWeight", "fontScalePercent"];
             for (const k of keys) {
                 verify(k in body, "AppearanceBody must expose property " + k);
             }

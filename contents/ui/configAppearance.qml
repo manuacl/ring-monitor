@@ -25,6 +25,7 @@ Platform.PlaceholderKCM {
     property alias cfg_fontScalePercent: body.fontScalePercent
     property alias cfg_trackOpacity: body.trackOpacity
     property alias cfg_arcOpacity: body.arcOpacity
+    property alias cfg_animationsEnabled: body.animationsEnabled
     property alias cfg_colorTheme: body.colorTheme
     property alias cfg_colorMode: body.colorMode
     property alias cfg_customColorLight: body.customColorLight

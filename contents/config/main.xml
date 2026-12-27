@@ -193,6 +193,11 @@
             <max>1.0</max>
         </entry>
 
+        <entry name="animationsEnabled" type="Bool">
+            <label>Animate value changes and the update badge. Off = the widget redraws only when a new sample arrives.</label>
+            <default>true</default>
+        </entry>
+
         <entry name="colorTheme" type="String">
             <label>Predefined color theme id, or "custom" for user-picked colors</label>
             <default>system</default>

@@ -103,6 +103,13 @@ Give the `Shape` an `id` and reference it explicitly. The default
 implicit binding through `parent` resolves to the wrong item in some
 QML render scopes — the arc ends up drawn off-centre.
 
+### No endless animation in an always-visible item
+
+A single `loops: Animation.Infinite` keeps the whole window drawing at the
+display's refresh rate, even when nothing else moves (#184: the update dot
+alone kept the GPU busy for as long as an update was pending). Use a finite
+count and gate it on `animationsEnabled`. Canonical: `UpdateBadge.qml`.
+
 ### `Text.StyledText` ignores a CSS `font-size:` span — use `<font size="N">`
 
 To make part of a `Text` a different size (e.g. `Ring.unitSmall` shrinks

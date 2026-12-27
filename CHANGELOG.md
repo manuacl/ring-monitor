@@ -12,6 +12,18 @@ user-facing only.
 
 ## [Unreleased]
 
+### Added
+
+- New **Animations** checkbox in Appearance, on both Plasma and the standalone app (#184). Turn it off if the widget slows your desktop down: it then redraws only when a value changes. On by default.
+
+### Fixed
+
+- The "update available" dot pulses a few times and then stays still (#184). It used to pulse forever, which kept the GPU busy until you updated.
+
+### Technical
+
+- feat(ui): `animationsEnabled` config key (default `true`), wired through `main.xml`, both `ConfigStore`s, `PlaceholderKCM`, the `configAppearance` alias and the standalone `SettingsDialog` bridge (#184). `Ring` and `ConcentricArc` bind it to `Behavior.enabled`: 400 ms of easing on every 500 ms sample kept the scene graph drawing at the refresh rate. The update dot moved from `Ring.qml` (at the 500-line cap) to `UpdateBadge.qml`, with 5 pulses instead of `Animation.Infinite`. Offscreen probe on two rings: 100 frames/s with animations, 4 without; a pending update on still values went from 63 to 0. No software-rendering option: `QT_QUICK_BACKEND=software` already works from the environment.
+
 ## [0.20.1] — 2026-12-27
 
 ### Fixed

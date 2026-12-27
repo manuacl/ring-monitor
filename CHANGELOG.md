@@ -12,6 +12,18 @@ user-facing only.
 
 ## [Unreleased]
 
+### Fixed
+
+- Standalone AppImage: the settings window is readable again on a dark colour scheme (#182). Its background stayed light while the text turned white.
+
+### Technical
+
+- fix(standalone): backport the upstream fix for KDE bug 491294 into the Kirigami 6.0.0 the AppImage bundles (#182). Its desktop `Theme.qml` failed to load and fell back to hardcoded light colours, so `Kirigami.Theme` disagreed with the palette the Fusion controls use. Kirigami 6.8.0, the first fixed release, doesn't load on the Qt 6.6 floor, so `scripts/build-kirigami6.sh` patches the one line instead of bumping. Guarded by `tests/build-kirigami.test.mjs`.
+
+### Other
+
+- ci: run the Node tests when any file they read changes (`standalone/`, `scripts/`, `contents/config/`, `CMakeLists.txt`, `metadata.json`), not only `contents/ui/` and the tests themselves.
+
 ## [0.20.0] — 2026-12-24
 
 ### Added

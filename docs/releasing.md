@@ -234,6 +234,20 @@ with a one-line link to the store page — see the note below):
    user-facing summary at the top of the GitHub Release) into the
    changelog field. Save.
 
+**Upload the file itself, never a link to the GitHub asset.** The store also
+accepts a URL, but a version added that way may never reach Discover and
+"Get New Widgets": v0.13.0 and v0.14.1 were links and got 6 downloads each,
+until v0.15.0 was uploaded as a file. If you added a link by mistake, delete
+that entry **before** uploading the file, otherwise the store appends a
+timestamp to the file name (harmless, but untidy). To check what the store
+holds, read `https://www.opendesktop.org/p/2360410/loadFiles`: a link has
+`tags: "link##…"` and no `md5sum`.
+
+Even with a proper upload, expect up to an hour before Plasma offers the new
+version. The `<version>` field of
+`https://api.kde-look.org/ocs/v1/content/data/2360410` shows what the store
+currently announces.
+
 The **release body** (`release.yml` § "Compose release body") leads with
 the version's **user-facing CHANGELOG summary** — the `## [X.Y.Z]`
 Added/Changed/Fixed block, extracted from `CHANGELOG.md` (everything

@@ -12,6 +12,10 @@ user-facing only.
 
 ## [Unreleased]
 
+### Other
+
+- docs(releasing): upload the `.plasmoid` file to the KDE Store, never a link to the GitHub asset, which may not reach Plasma's widget manager.
+
 ## [0.21.0] — 2026-12-27
 
 ### Added

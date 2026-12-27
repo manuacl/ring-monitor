@@ -12,6 +12,8 @@ user-facing only.
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-27
+
 ### Added
 
 - New **Animations** checkbox in Appearance, on both Plasma and the standalone app (#184). Turn it off if the widget slows your desktop down: it then redraws only when a value changes. On by default.

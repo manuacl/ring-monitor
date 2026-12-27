@@ -369,7 +369,8 @@ The AppImage bundles its own Kirigami (version pinned in
 `scripts/build-kirigami6.sh`) and no `qqc2-desktop-style`; a native build
 uses the system ones. Before patching QML for a colour/style report, check
 whether upstream already fixed it after the bundled version (#182 was
-KDE bug 491294, fixed by a version bump).
+KDE bug 491294). A bump must still load on the Qt 6.6 floor: only the
+`ci.yml` AppImage smoke-test proves it, not Kirigami's declared minimum.
 
 ### Alt+Tab visibility under Plasma — known trade-off
 

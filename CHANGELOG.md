@@ -18,7 +18,7 @@ user-facing only.
 
 ### Technical
 
-- fix(standalone): bundle Kirigami 6.8.0 instead of 6.0.0 in the AppImage (#182). Kirigami before 6.8.0 fails to load its desktop `Theme.qml` (KDE bug 491294) and falls back to hardcoded light colours, so `Kirigami.Theme` disagreed with the palette the Fusion controls use. The Qt floor (6.5) and the glibc floor of the AppImage are unchanged. Guarded by `tests/build-kirigami-version.test.mjs`.
+- fix(standalone): backport the upstream fix for KDE bug 491294 into the Kirigami 6.0.0 the AppImage bundles (#182). Its desktop `Theme.qml` failed to load and fell back to hardcoded light colours, so `Kirigami.Theme` disagreed with the palette the Fusion controls use. Kirigami 6.8.0, the first fixed release, doesn't load on the Qt 6.6 floor, so `scripts/build-kirigami6.sh` patches the one line instead of bumping. Guarded by `tests/build-kirigami.test.mjs`.
 
 ## [0.20.0] — 2026-12-24
 

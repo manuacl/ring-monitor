@@ -23,11 +23,11 @@ set -euo pipefail
 : "${QT_ROOT_DIR:?QT_ROOT_DIR must point at the Qt prefix (set by install-qt-action)}"
 
 # KF6 tags: ECM and Kirigami release together under the same version.
-# Never below v6.8.0: older tags fail to load their desktop Theme.qml
-# (KDE bug 491294) and fall back to hardcoded light colours, unreadable on
-# a dark scheme (#182). v6.8.0's floor is still Qt 6.5; check it against
-# the oldest aqt Qt in the workflows (ci.yml: 6.6) before bumping.
-KIRIGAMI_VERSION="${KIRIGAMI_VERSION:-v6.8.0}"
+# v6.0.0's floor is Qt 6.5 and it builds fine against the Qt 6.6 the
+# workflows install (the app needs 6.6 for Shape.CurveRenderer). Don't bump
+# to v6.8.0+ while 6.6 is supported: despite its declared floor, its
+# SelectableLabel.qml doesn't load there ("Invalid signal parameter type").
+KIRIGAMI_VERSION="${KIRIGAMI_VERSION:-v6.0.0}"
 JOBS="${CMAKE_BUILD_PARALLEL_LEVEL:-$(nproc)}"
 
 WORK="$(mktemp -d)"
@@ -41,6 +41,13 @@ build_kf() {
         "https://invent.kde.org/frameworks/$repo.git" "$src" ||
         git clone --depth 1 --branch "$KIRIGAMI_VERSION" \
             "https://github.com/KDE/$repo.git" "$src"
+    if [ "$repo" = kirigami ]; then
+        # Backport of KDE bug 491294 (fixed in v6.8.0): without it Theme.qml
+        # fails to load and Kirigami.Theme stays light on a dark scheme (#182).
+        local theme="$src/src/styles/org.kde.desktop/Theme.qml"
+        sed -i 's/property font defaultFont:/defaultFont:/' "$theme"
+        grep -qE '^ *defaultFont:' "$theme" # set -e: stop if upstream moved it
+    fi
     # KDE_INSTALL_USE_QT_SYS_PATHS=ON lays the QML module / plugins / libs
     # into Qt's own dir layout under the prefix (qml/, plugins/, lib/),
     # which is exactly where qmlimportscanner + linuxdeploy look — without

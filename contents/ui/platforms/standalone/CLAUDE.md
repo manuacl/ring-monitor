@@ -363,6 +363,14 @@ Two traps when re-running the freshly-built binary during a live-test loop:
   the log. (`console.log` is debug-level and may be filtered regardless — use
   `console.warn` for temporary live-probe logging.)
 
+### AppImage theming bugs don't reproduce on a native run
+
+The AppImage bundles its own Kirigami (version pinned in
+`scripts/build-kirigami6.sh`) and no `qqc2-desktop-style`; a native build
+uses the system ones. Before patching QML for a colour/style report, check
+whether upstream already fixed it after the bundled version (#182 was
+KDE bug 491294, fixed by a version bump).
+
 ### Alt+Tab visibility under Plasma — known trade-off
 
 Under Plasma-X11 / Plasma-Wayland-XWayland, the window appears in
